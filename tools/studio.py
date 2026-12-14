@@ -57,7 +57,10 @@ def main():
 
     version = run("version", [args.godot, "--version"]).strip()
     engine = [args.godot, "--headless", "--path", str(project)]
-    run("import", engine + ["--import"])
+    # Import every asset, but keep editor shutdown separate from game startup.
+    # Godot 4.6 on Windows intermittently crashes if it opens the main menu
+    # in the editor during --import. The next steps exercise the real scenes.
+    run("import", engine + ["--import", "res://tools/import.tscn"])
     run("startup", engine + ["--quit-after", "120"])
     for scene in ("main_menu", "game_board", "level_editor"):
         run(scene, engine + ["--quit-after", "120", "res://scenes/" + scene + ".tscn"])
