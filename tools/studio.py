@@ -57,13 +57,21 @@ def main():
 
     version = run("version", [args.godot, "--version"]).strip()
     engine = [args.godot, "--headless", "--path", str(project)]
-    # Import every asset, but keep editor shutdown separate from game startup.
-    # Godot 4.6 on Windows intermittently crashes if it opens the main menu
-    # in the editor during --import. The next steps exercise the real scenes.
-    # Recovery mode is limited to asset import, never runtime checks.
-    run("import", engine + ["--import", "--recovery-mode", "res://tools/import.tscn"])
+    # Godot 4.6 can crash while unloading the editor after importing assets.
+    # Only the disposable asset pass omits game singletons and editor docks.
+    # Restore the exact committed settings before launching any gameplay.
+    settings = project / "project.godot"
+    original = settings.read_bytes()
+    try:
+        assets = re.sub(rb"(?ms)^\[(?:autoload|editor_plugins)\]\s*.*?(?=^\[|\Z)", b"", original)
+        settings.write_bytes(assets)
+        run("import", engine + ["--import", "res://tools/import.tscn"])
+    finally:
+        settings.write_bytes(original)
+    results["import"]["mode"] = "assets_only"
     imported = project / ".godot" / "imported"
-    if not any(imported.glob("*.ctex")):
+    results["import"]["textures"] = len(list(imported.glob("*.ctex")))
+    if not results["import"]["textures"]:
         results["import"]["ok"] = False
         results["import"]["errors"].append("No imported textures")
     run("startup", engine + ["--quit-after", "120"])
