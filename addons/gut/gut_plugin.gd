@@ -72,7 +72,13 @@ func _enter_tree():
 	# UPDATE:
 	# I added it back in when doing the window stuff.  Starting in a window
 	# made it angry (don't remember how) until I added it back in.
-	await get_tree().create_timer(1).timeout
+	# Tie delayed UI setup to the plugin lifetime, including short imports.
+	var setup_timer := Timer.new()
+	setup_timer.one_shot = true
+	add_child(setup_timer)
+	setup_timer.start(1.0)
+	await setup_timer.timeout
+	setup_timer.queue_free()
 	# ---
 
 	# Kick off a download of the remote versions file if it's been more than

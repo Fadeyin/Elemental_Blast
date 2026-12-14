@@ -511,6 +511,8 @@ func _refresh_badge_from_scene() -> void:
 
 
 func _find_first_page_in_tree(node: Node) -> UIFlowPage:
+	if not is_instance_valid(node):
+		return null
 	if node is UIFlowPage:
 		return node
 	for child in node.get_children():
