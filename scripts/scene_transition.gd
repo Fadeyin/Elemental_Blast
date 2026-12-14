@@ -26,6 +26,13 @@ func _try_change_scene(scene_path: String) -> int:
 	return get_tree().change_scene_to_file(scene_path)
 
 
+# The outgoing scene is freed before the fade-in finishes.
+func change_scene_with_error_handler(scene_path: String, on_error: Callable) -> void:
+	var err := await change_scene_to(scene_path)
+	if err != OK and on_error.is_valid():
+		on_error.call(err)
+
+
 func change_scene_to(scene_path: String) -> int:
 	if _transitioning:
 		return ERR_BUSY

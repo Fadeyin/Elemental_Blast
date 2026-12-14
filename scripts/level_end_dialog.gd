@@ -70,7 +70,7 @@ func _fill_victory(total: int, base_reward: int, chips_bonus: int, bonus_chips_c
 	if vbox == null:
 		push_error("LevelEndDialog: ContentVBox не найден")
 		return
-	var title = UiDialogStyles.create_accent_title_label("ПОБЕДА!", Color(1.0, 0.92, 0.35), 38)
+	var title = UiDialogStyles.create_accent_title_label("ПОБЕДА!", Color(0.12, 0.36, 0.18), 38)
 	title.name = "TitleLabel"
 	vbox.add_child(title)
 	var body = UiDialogStyles.create_body_label(
@@ -78,7 +78,12 @@ func _fill_victory(total: int, base_reward: int, chips_bonus: int, bonus_chips_c
 		19
 	)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.clip_contents = true
+	body.name = "VictoryReward"
+	# GameLabel hides native characters, so reserve the full reward breakdown.
+	body.custom_minimum_size.y = GameFonts.measure_mixed_wrapped(
+		body.text, 19, DIALOG_WIDTH - 48.0, body.autowrap_mode,
+		body.get_theme_constant("line_spacing")
+	).height + 8.0
 	vbox.add_child(body)
 	_append_mort_helmet_progress_panel(vbox)
 	vbox.add_child(_spacer())
@@ -90,7 +95,7 @@ func _append_mort_helmet_progress_panel(vbox: VBoxContainer) -> void:
 	var stage_before: int = int(LevelManager.get_meta("mort_helmet_stage_before", -1)) if LevelManager.has_meta("mort_helmet_stage_before") else -1
 	var unlocked_now: bool = bool(LevelManager.get_meta("mort_helmet_unlocked_now", false)) if LevelManager.has_meta("mort_helmet_unlocked_now") else false
 	var stage_after: int = LevelManager.get_mort_helmet_level()
-	if stage_before < 0:
+	if stage_before < 0 or (not unlocked_now and stage_after <= stage_before):
 		return
 	var panel := PanelContainer.new()
 	panel.name = "MortHelmetProgressPanel"
@@ -102,10 +107,8 @@ func _append_mort_helmet_progress_panel(vbox: VBoxContainer) -> void:
 	var lbl := UiDialogStyles.create_accent_title_label("", Color(1.0, 0.92, 0.4), 20)
 	if unlocked_now:
 		lbl.text = "ШЛЕМ МОРТА ОТКРЫТ!"
-	elif stage_after > stage_before:
-		lbl.text = "ШЛЕМ МОРТА: %d → %d" % [stage_before, stage_after]
 	else:
-		return
+		lbl.text = "ШЛЕМ МОРТА: %d → %d" % [stage_before, stage_after]
 	inner.add_child(lbl)
 	var hint := UiDialogStyles.create_body_label("", 16)
 	var bonuses: Dictionary = LevelManager.get_mort_helmet_bonus_chips()

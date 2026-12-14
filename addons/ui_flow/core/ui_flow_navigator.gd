@@ -687,6 +687,8 @@ func clear_stack() -> void:
 	_is_navigating = false
 	while not _stack.is_empty():
 		var entry: Dictionary = _stack.pop_back()
+		if not is_instance_valid(entry["instance"]):
+			continue
 		var instance: Control = entry["instance"]
 		var page: UIFlowPage = instance as UIFlowPage
 		if page:

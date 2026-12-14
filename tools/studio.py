@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--godot", default=os.getenv("GODOT_BIN") or shutil.which("godot") or shutil.which("godot4"))
-    parser.add_argument("--capture", action="store_true", help="Record menu on a graphical desktop (requires FFmpeg)")
+    parser.add_argument("--capture", action="store_true", help="Record the level playthrough on a graphical desktop (requires FFmpeg)")
     args = parser.parse_args()
     if not args.godot:
         parser.error("Godot not found: pass --godot PATH")
@@ -38,11 +38,11 @@ def main():
     subprocess.run(["git", "checkout-index", "--all", "--prefix=" + project.as_posix() + "/"],
                    cwd=ROOT, env=index_env, check=True)
 
-    def run(name, cmd):
+    def run(name, cmd, profile=env):
         log = out / (name + ".log")
         try:
             with log.open("wb") as f:
-                rc = subprocess.run(cmd, cwd=project, env=env, stdout=f,
+                rc = subprocess.run(cmd, cwd=project, env=profile, stdout=f,
                                     stderr=subprocess.STDOUT, timeout=180).returncode
         except (OSError, subprocess.TimeoutExpired) as exc:
             with log.open("ab") as f:
@@ -76,12 +76,31 @@ def main():
     if counts.get("Tests", 0) < 58 or counts.get("Passing Tests") != counts["Tests"]:
         results["gut"]["ok"] = False
         print("GUT incomplete or failing:", counts)
-    if args.capture:
-        movie = out / "menu.avi"
-        run("capture", [args.godot, "--path", str(project), "--write-movie", str(movie),
-                        "--fixed-fps", "30", "--quit-after", "120", "res://scenes/main_menu.tscn"])
-        run("frame", ["ffmpeg", "-i", str(movie), "-ss", "2", "-frames:v", "1", str(out / "menu.png")])
-        results["frame"]["ok"] &= (out / "menu.png").is_file()
+    # GUT writes progress too. Never reuse its profile for the campaign test.
+    home = out / "campaign"
+    home.mkdir()
+    campaign = dict(env, EB_TEST_PROFILE=home.as_posix())
+    for key in ("APPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "HOME"):
+        campaign[key] = str(home)
+    movie = out / "level_001.avi"
+    player = [args.godot, "--path", str(project)]
+    player += ["--write-movie", str(movie)] if args.capture else ["--headless"]
+    trace = run("level_001", player + ["--fixed-fps", "30", "--quit-after", "1200",
+                                      "-s", "res://tests/play_level.gd"], campaign)
+    check = results["level_001"]
+    markers = re.findall(r"^LEVEL_PASS (.+)$", trace, re.M)
+    if len(markers) != 1:
+        check["ok"] = False
+        check["errors"].append("Level 1 did not finish with verified progress")
+    else:
+        check["playthrough"] = json.loads(markers[0])
+    if args.capture and check["ok"]:
+        victory = check["playthrough"]["victory_frame"] / 30 - 0.4
+        for name, timestamp in (("menu", 1.5), ("victory", victory)):
+            frame = out / (name + ".png")
+            run(name + "_frame", ["ffmpeg", "-i", str(movie), "-ss", str(timestamp),
+                                  "-frames:v", "1", str(frame)])
+            results[name + "_frame"]["ok"] &= frame.is_file()
     snapshot.cleanup()
     passed = version.startswith("4.6.") and all(r["ok"] for r in results.values())
     report = dict(sha=sha, dirty=dirty, version=version, required="4.6.x", passed=passed, checks=results)

@@ -865,7 +865,10 @@ func _on_level_start_dialog_completed(selected_boosts: Dictionary, mort_bonuses:
 	if WebSmokeTestBridge and WebSmokeTestBridge.is_active():
 		WebSmokeTestBridge.report_phase("menu_to_battle_transition")
 	# Загружаем игровую сцену с fade-переходом
-	var err := await SceneTransition.change_scene_to(GAME_BOARD_SCENE_PATH)
+	SceneTransition.change_scene_with_error_handler(GAME_BOARD_SCENE_PATH, _on_board_load_failed)
+
+
+func _on_board_load_failed(err: int) -> void:
 	if err != OK:
 		push_error("Не удалось загрузить сцену игрового поля: код ", err)
 		_show_fatal_scene_switch_dialog(GAME_BOARD_SCENE_PATH, err)
