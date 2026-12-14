@@ -21,6 +21,8 @@ config/icon="res://icon.png"
 
 [autoload]
 
+UIFlow="*res://addons/ui_flow/core/ui_flow_autoload.tscn"
+UIFlowUI="*res://addons/ui_flow/core/ui_flow_ui_autoload.tscn"
 GameFonts="*res://scripts/GameFonts.gd"
 LogCopyService="*res://scripts/LogCopyService.gd"
 VersionManager="*res://scripts/VersionManager.gd"
@@ -28,8 +30,6 @@ LevelManager="*res://scripts/LevelManager.gd"
 WebSmokeTestBridge="*res://scripts/web_smoke_test_bridge.gd"
 SceneTransition="*res://scripts/scene_transition.gd"
 GlobalTweens="*res://addons/global_tweens/GlobalTweens.gd"
-UIFlow="*res://addons/ui_flow/core/ui_flow_autoload.tscn"
-UIFlowUI="*res://addons/ui_flow/core/ui_flow_ui_autoload.tscn"
 
 [editor_plugins]
 

@@ -17,6 +17,8 @@ var _steps: Array[Dictionary] = [] # { node_ref (WeakRef), prop, from, to, durat
 var _is_playing: bool = false
 
 
+# Avoid a self-referencing return type and a direct reference back to the
+# animator factory. Both retain scripts on Godot 4.6 shutdown.
 ## Add an animation step. Returns self for chaining.
 func add(
 	node: Node,
@@ -26,7 +28,7 @@ func add(
 	duration: float = 0.3,
 	ease_type: Tween.EaseType = Tween.EASE_IN_OUT,
 	trans_type: Tween.TransitionType = Tween.TRANS_LINEAR
-) -> UIFlowSequencer:
+) -> Variant:
 	_steps.append({
 		"node_ref": weakref(node),
 		"prop": prop,
@@ -41,7 +43,7 @@ func add(
 
 
 ## Set delay on the last added step.
-func delay(seconds: float) -> UIFlowSequencer:
+func delay(seconds: float) -> Variant:
 	if _steps.size() > 0:
 		_steps.back()["delay"] = seconds
 	return self
@@ -93,7 +95,7 @@ func _play_step(index: int) -> void:
 		_play_next(index + 1)
 		return
 
-	var tween = UIFlowAnimator.animate(
+	var tween = UIFlow.animate(
 		node,
 		step["prop"],
 		step["from"],

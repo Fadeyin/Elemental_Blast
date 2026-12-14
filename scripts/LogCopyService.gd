@@ -14,6 +14,10 @@ func _init() -> void:
 	OS.add_logger(_collector)
 
 
+func _exit_tree() -> void:
+	OS.remove_logger(_collector)
+
+
 func _ready() -> void:
 	_build_overlay()
 	if UIFlowUI and UIFlowUI.Toast:
@@ -42,8 +46,8 @@ func _build_overlay() -> void:
 	_copy_button.anchor_top = 0.0
 	_copy_button.anchor_right = 1.0
 	_copy_button.anchor_bottom = 0.0
-	_copy_button.offset_left = -96.0
-	_copy_button.offset_right = -8.0
+	_copy_button.offset_left = -200.0
+	_copy_button.offset_right = -112.0
 	_copy_button.offset_top = 8.0
 	_copy_button.offset_bottom = 44.0
 	_copy_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -104,7 +108,7 @@ func _read_engine_log_tail() -> String:
 
 func _show_toast(message: String) -> void:
 	if UIFlowUI and UIFlowUI.Toast:
-		UIFlowUI.Toast.show(message, "success", 1.6)
+		UIFlowUI.Toast.show_toast(message, "success", 1.6)
 		return
 	if not is_instance_valid(_toast_label):
 		return

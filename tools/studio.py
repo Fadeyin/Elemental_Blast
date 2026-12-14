@@ -48,7 +48,7 @@ def main():
                 f.write(str(exc).encode())
             rc = -1
         data = log.read_text(encoding="utf8", errors="replace")
-        errors = re.findall(r"^.*(?:ERROR:|Parse Error:|Failed to load script).*", data, re.M)
+        errors = re.findall(r"^.*(?:ERROR:|Parse Error:|Failed to load script|ObjectDB instances leaked).*", data, re.M)
         ok = not rc and not errors
         results[name] = {"ok": ok, "exit": rc, "errors": errors[:5]}
         print(name, "OK" if ok else "FAIL", flush=True)
@@ -64,7 +64,7 @@ def main():
     counts = {key: int(value) for key, value in re.findall(
         r"^(Tests|Passing Tests|Failing Tests)[ \t]+(\d+)", gut, re.M)}
     results["gut"]["counts"] = counts
-    if not counts.get("Tests") or counts.get("Passing Tests") != counts["Tests"]:
+    if counts.get("Tests", 0) < 58 or counts.get("Passing Tests") != counts["Tests"]:
         results["gut"]["ok"] = False
         print("GUT incomplete or failing:", counts)
     if args.capture:

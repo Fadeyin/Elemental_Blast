@@ -39,8 +39,9 @@ func play_backwards(motion: AnimaMotion, target: Node = null) -> AnimaPlayback:
 func _track(playback: AnimaPlayback) -> AnimaPlayback:
 	playback._runtime = self
 	active_playbacks.append(playback)
+	var playback_ref: WeakRef = weakref(playback)
 	playback.finished.connect(func(_success: bool) -> void:
-		active_playbacks.erase(playback)
+		active_playbacks.erase(playback_ref.get_ref())
 	)
 	return playback
 

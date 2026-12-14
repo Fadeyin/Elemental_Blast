@@ -31,6 +31,8 @@ var _level_start_dialog_shown: bool = false
 var _golden_pass_dialog_open: bool = false
 var _golden_pass_fab: Button = null
 var _golden_pass_fab_pulse_running: bool = false
+var _fab_playback: AnimaPlayback
+var _fab_delay: Tween
 
 const MENU_TAB_FLOW_PAGE_SCRIPT := preload("res://scripts/ui_flow/pages/menu_tab_flow_page.gd")
 const SIMPLE_MESSAGE_FLOW_PAGE_SCRIPT := preload("res://scripts/ui_flow/pages/simple_message_flow_page.gd")
@@ -237,20 +239,33 @@ func _refresh_golden_pass_fab_attention() -> void:
 		_stop_golden_pass_fab_pulse()
 
 func _run_golden_pass_fab_pulse_loop() -> void:
-	while _golden_pass_fab_pulse_running and is_instance_valid(_golden_pass_fab):
-		var pending: int = LevelManager.get_golden_pass_pending_claim_count() if LevelManager else 0
-		if pending <= 0 or _current_tab_name != "main" or not _golden_pass_fab.visible:
-			break
-		var playback: AnimaPlayback = UiDialogAnima.play_attention_pulse(_golden_pass_fab, 0.0)
-		if playback != null:
-			await playback.finished
-		if not _golden_pass_fab_pulse_running:
-			break
-		await get_tree().create_timer(2.2).timeout
-	_stop_golden_pass_fab_pulse()
+	if not _golden_pass_fab_pulse_running or not is_instance_valid(_golden_pass_fab):
+		return
+	if not _golden_pass_fab.visible or _current_tab_name != "main" or LevelManager.get_golden_pass_pending_claim_count() <= 0:
+		_stop_golden_pass_fab_pulse()
+		return
+	_fab_playback = UiDialogAnima.play_attention_pulse(_golden_pass_fab, 0.0)
+	_fab_playback.finished.connect(_on_fab_pulse_finished, CONNECT_ONE_SHOT)
+
+
+func _on_fab_pulse_finished(success: bool) -> void:
+	_fab_playback = null
+	if success and _golden_pass_fab_pulse_running and is_inside_tree():
+		_fab_delay = create_tween()
+		_fab_delay.tween_interval(2.2)
+		_fab_delay.tween_callback(_run_golden_pass_fab_pulse_loop)
+	else:
+		_golden_pass_fab_pulse_running = false
+
 
 func _stop_golden_pass_fab_pulse() -> void:
 	_golden_pass_fab_pulse_running = false
+	if _fab_delay != null:
+		_fab_delay.kill()
+		_fab_delay = null
+	if _fab_playback != null:
+		_fab_playback.cancel()
+		_fab_playback = null
 	if is_instance_valid(_golden_pass_fab):
 		_golden_pass_fab.scale = Vector2.ONE
 
