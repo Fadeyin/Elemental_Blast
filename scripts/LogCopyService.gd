@@ -113,7 +113,9 @@ func _show_toast(message: String) -> void:
 	if not is_instance_valid(_toast_label):
 		return
 	_toast_label.text = message
-	var playback_in: AnimaPlayback = UiDialogAnima.play_toast_in(_toast_label)
+	# The animation fallback is only needed when UIFlowUI is unavailable.
+	var animations := load("res://scripts/ui_dialog_anima.gd")
+	var playback_in = animations.play_toast_in(_toast_label)
 	if playback_in != null:
 		await playback_in.finished
 	var tree := get_tree()
@@ -122,7 +124,7 @@ func _show_toast(message: String) -> void:
 	await tree.create_timer(1.6).timeout
 	if not is_instance_valid(_toast_label):
 		return
-	var playback_out: AnimaPlayback = UiDialogAnima.play_toast_out(_toast_label)
+	var playback_out = animations.play_toast_out(_toast_label)
 	if playback_out != null:
 		await playback_out.finished
 	_toast_label.visible = false

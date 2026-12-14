@@ -60,7 +60,12 @@ def main():
     # Import every asset, but keep editor shutdown separate from game startup.
     # Godot 4.6 on Windows intermittently crashes if it opens the main menu
     # in the editor during --import. The next steps exercise the real scenes.
-    run("import", engine + ["--import", "res://tools/import.tscn"])
+    # Recovery mode is limited to asset import, never runtime checks.
+    run("import", engine + ["--import", "--recovery-mode", "res://tools/import.tscn"])
+    imported = project / ".godot" / "imported"
+    if not any(imported.glob("*.ctex")):
+        results["import"]["ok"] = False
+        results["import"]["errors"].append("No imported textures")
     run("startup", engine + ["--quit-after", "120"])
     for scene in ("main_menu", "game_board", "level_editor"):
         run(scene, engine + ["--quit-after", "120", "res://scenes/" + scene + ".tscn"])
