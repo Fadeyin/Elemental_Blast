@@ -202,15 +202,18 @@ func test_ui_dialog_styles_panel_uses_flat_style() -> void:
 
 func test_dialog_labels_have_readability_outline() -> void:
 	var title := UiDialogStyles.create_title_label("Тест", 24)
+	autofree(title)
 	assert_eq(title.get_theme_constant("outline_size"), 2, "Заголовок диалога должен иметь тонкую обводку")
 	assert_gt(title.get_theme_color("font_outline_color").a, 0.2, "Обводка заголовка должна быть заметной")
 	assert_lt(title.get_theme_color("font_color").get_luminance(), 0.35, "Текст заголовка должен быть тёмным на светлой панели")
 	var body := UiDialogStyles.create_body_label("Текст 123", 18)
+	autofree(body)
 	assert_eq(body.get_theme_constant("outline_size"), 2, "Текст диалога должен иметь тонкую обводку")
 
 
 func test_dialog_panel_has_dark_label_theme() -> void:
 	var panel := UiDialogStyles.create_dialog_panel()
+	autofree(panel)
 	assert_not_null(panel.theme, "Панель диалога должна иметь локальную тему")
 	assert_lt(panel.theme.get_color("font_color", "Label").get_luminance(), 0.35)
 
@@ -228,6 +231,9 @@ func test_level_start_dialog_labels_use_dark_colors() -> void:
 	assert_gt(labels.size(), 3, "В диалоге старта уровня должны быть подписи")
 	for label in labels:
 		var color := label.get_theme_color("font_color")
+		if label.get_parent() is UiTexturedButton:
+			assert_gt(color.get_luminance(), 0.72, "Light text on textured buttons")
+			continue
 		assert_lt(color.get_luminance(), 0.72, "Подпись '%s' должна быть тёмной: %s" % [label.text, str(color)])
 
 

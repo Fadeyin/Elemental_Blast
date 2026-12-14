@@ -488,13 +488,16 @@ func _do_push_instance(instance: Control, data: Variant) -> Control:
 
 	# Play enter animation
 	if page:
+		page._state = UIFlowPage.State.ENTERING
+		var page_ref: WeakRef = weakref(page)
 		page._play_enter_animation(func():
-			if is_instance_valid(page):
-				page._state = UIFlowPage.State.OPENED
-				page._apply_default_focus()
-				if page.has_method("_on_after_opened"):
-					page._on_after_opened()
-			page_opened.emit(instance.get_script())
+			var opened := page_ref.get_ref() as UIFlowPage
+			if opened != null and opened.get_state() == UIFlowPage.State.ENTERING:
+				opened._state = UIFlowPage.State.OPENED
+				opened._apply_default_focus()
+				if opened.has_method("_on_after_opened"):
+					opened._on_after_opened()
+				page_opened.emit(to_class)
 			_finish_navigation()
 		)
 	else:

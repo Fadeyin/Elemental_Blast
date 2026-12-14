@@ -90,7 +90,7 @@ func test_level_start_dialog_builds_expected_nodes() -> void:
 	var dialog := _spawn_level_start_dialog()
 	await wait_process_frames(3)
 	assert_not_null(dialog.get_node_or_null("LevelStartDimmer"), "Должен быть затемняющий фон")
-	assert_not_null(dialog.get_node_or_null("LevelStartPanel"), "Должна быть центральная панель")
+	assert_not_null(dialog.find_child("LevelStartPanel", true, false) as PanelContainer, "Должна быть центральная панель")
 	assert_not_null(
 		dialog.find_child("PlayButton", true, false),
 		"Должна быть кнопка «Играть»"
@@ -108,7 +108,7 @@ func test_level_start_play_button_emits_start_gameplay_once() -> void:
 	)
 	dialog.setup()
 	await wait_process_frames(3)
-	var play_btn := dialog.find_child("PlayButton", true, false) as Button
+	var play_btn := dialog.find_child("PlayButton", true, false) as UiTexturedButton
 	assert_not_null(play_btn, "Кнопка «Играть» должна существовать")
 	play_btn.pressed.emit()
 	play_btn.pressed.emit()

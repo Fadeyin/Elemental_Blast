@@ -31,7 +31,7 @@ func _on_dialog_start_gameplay(boosts: Dictionary, bonuses: Dictionary) -> void:
 
 
 func _on_dialog_tree_exiting() -> void:
-	if _closing_via_gameplay:
+	if _closing_via_gameplay or not is_active():
 		return
 	if UIFlow.stack_depth() > 0:
 		UIFlow.pop()

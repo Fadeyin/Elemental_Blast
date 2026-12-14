@@ -99,7 +99,13 @@ static func font_for_char(ch: String, use_heavy: bool = false) -> Font:
 func _on_node_added(node: Node) -> void:
 	if node == self:
 		return
-	call_deferred("_setup_node", node)
+	_setup_if_alive.call_deferred(node.get_instance_id())
+
+
+func _setup_if_alive(id: int) -> void:
+	var node := instance_from_id(id) as Node
+	if node != null and node.is_inside_tree():
+		_setup_node(node)
 
 
 func _apply_existing_tree(root: Node) -> void:

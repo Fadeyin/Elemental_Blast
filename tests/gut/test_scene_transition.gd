@@ -19,9 +19,6 @@ func test_change_scene_invalid_path_returns_error() -> void:
 
 func test_change_scene_rejects_while_busy() -> void:
 	SceneTransition.change_scene_to(INVALID_SCENE_PATH)
-	await wait_process_frames(2)
-	if not SceneTransition.is_busy():
-		pending("Твин fade не успел стартовать в headless")
-		return
+	assert_true(SceneTransition.is_busy())
 	var second_err: int = await SceneTransition.change_scene_to(INVALID_SCENE_PATH)
 	assert_eq(second_err, ERR_BUSY, "Параллельный переход должен быть отклонён")

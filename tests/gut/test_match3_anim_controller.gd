@@ -67,9 +67,9 @@ func test_clear_after_refill_keeps_chip_anims() -> void:
 
 
 func test_chip_spawn_bounce_overshoots_then_settles() -> void:
-	var mid_scale: float = Match3AnimController.chip_spawn_bounce_scale(0.5)
+	var peak_scale: float = Match3AnimController.chip_spawn_bounce_scale(0.62)
 	var end_scale: float = Match3AnimController.chip_spawn_bounce_scale(1.0)
-	assert_gt(mid_scale, 1.0)
+	assert_almost_eq(peak_scale, 1.2, 0.01)
 	assert_almost_eq(end_scale, 1.0, 0.02)
 
 

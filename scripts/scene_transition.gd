@@ -19,15 +19,23 @@ func is_busy() -> bool:
 	return _transitioning
 
 
+func _try_change_scene(scene_path: String) -> int:
+	if not ResourceLoader.exists(scene_path):
+		push_warning("SceneTransition: missing scene " + scene_path)
+		return ERR_FILE_NOT_FOUND
+	return get_tree().change_scene_to_file(scene_path)
+
+
 func change_scene_to(scene_path: String) -> int:
 	if _transitioning:
 		return ERR_BUSY
 	_transitioning = true
 	var fade_duration := _get_fade_duration()
 	if fade_duration <= 0.0:
-		var instant_err := get_tree().change_scene_to_file(scene_path)
+		var instant_err := _try_change_scene(scene_path)
 		if instant_err != OK:
-			push_error("SceneTransition: не удалось загрузить сцену %s (код %s)" % [scene_path, str(instant_err)])
+			if instant_err != ERR_FILE_NOT_FOUND:
+				push_error("SceneTransition: не удалось загрузить сцену %s (код %s)" % [scene_path, str(instant_err)])
 		_transitioning = false
 		_reset_overlay()
 		return instant_err
@@ -35,14 +43,15 @@ func change_scene_to(scene_path: String) -> int:
 	var fade_out := create_tween()
 	fade_out.tween_property(_fade_rect, "color", Color(0.0, 0.0, 0.0, 1.0), fade_duration)
 	await fade_out.finished
-	var change_err := get_tree().change_scene_to_file(scene_path)
+	var change_err := _try_change_scene(scene_path)
 	if change_err != OK:
 		var fade_back := create_tween()
 		fade_back.tween_property(_fade_rect, "color", Color(0.0, 0.0, 0.0, 0.0), fade_duration)
 		await fade_back.finished
 		_reset_overlay()
 		_transitioning = false
-		push_error("SceneTransition: не удалось загрузить сцену %s (код %s)" % [scene_path, str(change_err)])
+		if change_err != ERR_FILE_NOT_FOUND:
+			push_error("SceneTransition: failed to switch to %s (%s)" % [scene_path, change_err])
 		return change_err
 	await get_tree().process_frame
 	var fade_in := create_tween()
