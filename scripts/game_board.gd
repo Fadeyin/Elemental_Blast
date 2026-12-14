@@ -109,8 +109,6 @@ const INGAME_BOOSTER_BOTTOM_BAR_SEPARATION := 24
 const INGAME_BOOSTER_COUNT_BADGE_DIAGONAL_OUTSET := Vector2(5, 5)
 const INGAME_BOOSTER_ICON_SHADOW_COLOR := Color(0, 0, 0, 0.55)
 const INGAME_BOOSTER_ICON_SHADOW_OFFSET := Vector2(0, 3)
-const INGAME_BOOSTER_COUNT_SHADOW_SIZE := 6
-const INGAME_BOOSTER_COUNT_SHADOW_OFFSET := Vector2(0, 3)
 const BACK_TO_MENU_BUTTON_SIZE := Vector2(72, 72)
 
 var chips := []
@@ -556,24 +554,12 @@ func _run_level1_goals_tutorial_step() -> void:
 	await overlay.begin_goals_step(goals_r, "Уничтожь все цели, чтобы пройти уровень.")
 	_level1_tutorial_advancing_to_goals = false
 
-func _apply_ingame_booster_count_shadow(style: StyleBoxTexture) -> void:
-	style.shadow_color = INGAME_BOOSTER_ICON_SHADOW_COLOR
-	style.shadow_size = INGAME_BOOSTER_COUNT_SHADOW_SIZE
-	style.shadow_offset = INGAME_BOOSTER_COUNT_SHADOW_OFFSET
-	var expand_side := INGAME_BOOSTER_COUNT_SHADOW_SIZE + 2
-	var expand_bottom := INGAME_BOOSTER_COUNT_SHADOW_SIZE + int(INGAME_BOOSTER_COUNT_SHADOW_OFFSET.y) + 2
-	style.expand_margin_left = expand_side
-	style.expand_margin_top = expand_side
-	style.expand_margin_right = expand_side
-	style.expand_margin_bottom = expand_bottom
-
 func _make_ingame_booster_count_stylebox() -> StyleBoxTexture:
 	var style := StyleBoxTexture.new()
 	style.texture = INGAME_BOOSTER_COUNT_BG
 	style.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 	style.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 	style.draw_center = true
-	_apply_ingame_booster_count_shadow(style)
 	return style
 
 func _make_monsters_remaining_frame_stylebox() -> StyleBoxFlat:
@@ -1708,7 +1694,7 @@ func _draw():
 				if int(ma2.fx) == bax and int(ma2.fy) == bay:
 					anchor_ma = ma2
 					break
-			var move_prog := clamp(anchor_ma.t / anchor_ma.d, 0.0, 1.0)
+			var move_prog := clampf(anchor_ma.t / anchor_ma.d, 0.0, 1.0)
 			var origin_mv := _boss_interpolated_origin(bk_m, move_prog)
 			var ix := origin_mv.x
 			var iy := origin_mv.y
@@ -1743,7 +1729,7 @@ func _draw():
 		var iy0: float
 		var spawn_scale_ma := 1.0
 		if ma.get("portal_spawn", false):
-			var pk := clamp(ma.t / ma.d, 0.0, 1.0)
+			var pk := clampf(ma.t / ma.d, 0.0, 1.0)
 			pk = sin(pk * PI * 0.5)
 			spawn_scale_ma = lerpf(0.12, 1.0, pk)
 			ix0 = float(ma.fx)
@@ -3772,7 +3758,7 @@ func _boss_interpolated_origin(boss_key: String, progress: float) -> Vector2:
 		min_ty = mini(min_ty, int(ma2.ty))
 	if not found:
 		return Vector2.ZERO
-	var k := clamp(progress, 0.0, 1.0)
+	var k := clampf(progress, 0.0, 1.0)
 	k = pow(k, 0.8)
 	return Vector2(lerp(float(min_fx), float(min_tx), k), lerp(float(min_fy), float(min_ty), k))
 

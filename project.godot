@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Elemental blast"
-run/main_scene="uid://q6kql6yp0x11"
+run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.6", "Mobile")
 boot_splash/bg_color=Color(0.1, 0.12, 0.16, 1)
 boot_splash/image="res://textures/BootSplash.png"

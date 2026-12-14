@@ -885,7 +885,7 @@ func _refresh_grid_visuals() -> void:
 					top_label.text = ("Б%d×%d %d" % [bw_v, bh_v, bhp_v]) + ((" " + top_label.text) if top_label.text != "" else "")
 					hp_bg.visible = true
 					hp_fg.visible = true
-					var hp_ratio_b := clamp(float(bhp_v) / 120.0, 0.12, 1.0)
+					var hp_ratio_b := clampf(float(bhp_v) / 120.0, 0.12, 1.0)
 					hp_fg.anchor_right = 0.15 + 0.7 * hp_ratio_b
 				else:
 					icon.texture = null
