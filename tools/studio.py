@@ -24,6 +24,7 @@ def main():
     env = os.environ.copy()
     for key in ("APPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
         env[key] = str(out / key)
+        (out / key).mkdir(exist_ok=True)
     results = {}
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT))
@@ -48,7 +49,7 @@ def main():
                 f.write(str(exc).encode())
             rc = -1
         data = log.read_text(encoding="utf8", errors="replace")
-        errors = re.findall(r"^.*(?:ERROR:|Parse Error:|Failed to load script|ObjectDB instances leaked).*", data, re.M)
+        errors = re.findall(r"^.*(?:ERROR:|Parse Error:|Failed to load script|ObjectDB instances leaked|CrashHandlerException).*", data, re.M)
         ok = not rc and not errors
         results[name] = {"ok": ok, "exit": rc, "errors": errors[:5]}
         print(name, "OK" if ok else "FAIL", flush=True)

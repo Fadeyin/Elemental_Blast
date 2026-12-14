@@ -14,6 +14,8 @@ const SETTINGS_CHEATS_FLOW_PAGE := preload("res://scripts/ui_flow/pages/settings
 func after_each() -> void:
 	if UIFlow:
 		UIFlow.clear_stack()
+		# Allow deferred queue_free calls to finish before GUT checks orphans.
+		await wait_process_frames(2)
 
 
 func test_uiflow_autoloads_ready() -> void:

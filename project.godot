@@ -21,8 +21,8 @@ config/icon="res://icon.png"
 
 [autoload]
 
-UIFlow="*res://addons/ui_flow/core/ui_flow_autoload.tscn"
-UIFlowUI="*res://addons/ui_flow/core/ui_flow_ui_autoload.tscn"
+UIFlow="*res://addons/ui_flow/core/ui_flow_autoload.gd"
+UIFlowUI="*res://addons/ui_flow/core/ui_flow_ui_autoload.gd"
 GameFonts="*res://scripts/GameFonts.gd"
 LogCopyService="*res://scripts/LogCopyService.gd"
 VersionManager="*res://scripts/VersionManager.gd"

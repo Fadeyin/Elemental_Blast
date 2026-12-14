@@ -27,8 +27,8 @@ func _exit_tree() -> void:
 
 
 func _enable_plugin() -> void:
-	add_autoload_singleton(AUTOLOAD_NAME, "res://addons/ui_flow/core/ui_flow_autoload.tscn")
-	add_autoload_singleton(UI_AUTOLOAD_NAME, "res://addons/ui_flow/core/ui_flow_ui_autoload.tscn")
+	add_autoload_singleton(AUTOLOAD_NAME, "res://addons/ui_flow/core/ui_flow_autoload.gd")
+	add_autoload_singleton(UI_AUTOLOAD_NAME, "res://addons/ui_flow/core/ui_flow_ui_autoload.gd")
 	_ensure_project_settings()
 
 

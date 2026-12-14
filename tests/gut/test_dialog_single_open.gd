@@ -15,6 +15,8 @@ const MAIN_MENU_TAB_NODES := {
 func after_each() -> void:
 	if UIFlow:
 		UIFlow.clear_stack()
+		# Allow deferred queue_free calls to finish before GUT checks orphans.
+		await wait_process_frames(2)
 
 
 func before_each() -> void:
