@@ -57,9 +57,16 @@ def main():
     version = run("version", [args.godot, "--version"]).strip()
     engine = [args.godot, "--headless", "--path", str(project)]
     run("import", engine + ["--import"])
+    run("startup", engine + ["--quit-after", "120"])
     for scene in ("main_menu", "game_board", "level_editor"):
-        run(scene, engine + ["--quit-after", "12", "res://scenes/" + scene + ".tscn"])
-    run("gut", engine + ["-s", "addons/gut/gut_cmdln.gd", "-gexit"])
+        run(scene, engine + ["--quit-after", "120", "res://scenes/" + scene + ".tscn"])
+    gut = run("gut", engine + ["-s", "addons/gut/gut_cmdln.gd", "-gexit"])
+    counts = {key: int(value) for key, value in re.findall(
+        r"^(Tests|Passing Tests|Failing Tests)[ \t]+(\d+)", gut, re.M)}
+    results["gut"]["counts"] = counts
+    if not counts.get("Tests") or counts.get("Passing Tests") != counts["Tests"]:
+        results["gut"]["ok"] = False
+        print("GUT incomplete or failing:", counts)
     if args.capture:
         movie = out / "menu.avi"
         run("capture", [args.godot, "--path", str(project), "--write-movie", str(movie),
