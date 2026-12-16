@@ -1,6 +1,6 @@
 {
-  "cols": 7,
-  "rows": 12,
+  "cols": 8,
+  "rows": 16,
   "enemy_rows": 10,
   "moves": 27,
   "start_monsters": [
