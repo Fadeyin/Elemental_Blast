@@ -152,7 +152,7 @@ jobs:
           build_dir = Path("build/web")
           build_name = "index-" + os.environ["GITHUB_SHA"][:8]
 
-          for extension in ("js", "wasm", "pck"):
+          for extension in ("js", "wasm", "pck", "audio.worklet.js", "audio.position.worklet.js"):
               source = build_dir / f"index.{extension}"
               target = build_dir / f"{build_name}.{extension}"
               if source.exists():
