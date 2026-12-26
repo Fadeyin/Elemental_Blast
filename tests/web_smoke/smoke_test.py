@@ -15,6 +15,7 @@ from urllib.parse import urljoin
 
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 TARGET_PHASE = "game_board_ready"
 DEFAULT_TIMEOUT_MS = 120_000
@@ -65,13 +66,6 @@ def _attach_log_collectors(page: Page, console_errors: list[str], page_errors: l
         if _should_ignore_console_line(line):
             return
         console_errors.append(line)
-        page.evaluate(
-            "(line) => {"
-            "window.__EB_SMOKE__ = window.__EB_SMOKE__ || {errors: []};"
-            "window.__EB_SMOKE__.consoleErrors.push(line);"
-            "}",
-            line,
-        )
 
     def on_page_error(exc: Exception) -> None:
         line = f"[pageerror] {exc}"
@@ -91,10 +85,13 @@ def _run_single_attempt(base_url: str, timeout_ms: int) -> dict:
         target_url = urljoin(base_url.rstrip("/") + "/", "?smoke_test=1")
         page.goto(target_url, wait_until="domcontentloaded", timeout=timeout_ms)
         page.wait_for_selector("#canvas", state="visible", timeout=timeout_ms)
-        page.wait_for_function(
-            f"() => window.__EB_SMOKE__ && window.__EB_SMOKE__.phase === '{TARGET_PHASE}'",
-            timeout=timeout_ms,
-        )
+        try:
+            page.wait_for_function(
+                "() => ['error', '" + TARGET_PHASE + "'].includes(window.__EB_SMOKE__?.phase)",
+                timeout=timeout_ms,
+            )
+        except PlaywrightTimeout:
+            page_errors.append(f"Timeout after {timeout_ms} ms waiting for {TARGET_PHASE}")
         smoke_state = page.evaluate(
             "() => ({"
             "phase: window.__EB_SMOKE__?.phase || '',"
@@ -142,7 +139,8 @@ def _run_with_retries(
         try:
             result = _run_single_attempt(base_url, timeout_ms)
             smoke_errors = result["smoke_state"].get("errors", [])
-            if smoke_errors or result["console_errors"] or result["page_errors"]:
+            if (result["smoke_state"]["phase"] != TARGET_PHASE or smoke_errors
+                    or result["console_errors"] or result["page_errors"]):
                 raise AssertionError(_format_failure(result))
             print(f"[{label}] OK — уровень загружен без ошибок.")
             return result

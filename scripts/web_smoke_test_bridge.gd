@@ -24,14 +24,16 @@ func is_active() -> bool:
 func report_phase(phase: String, detail: String = "") -> void:
 	if not _active:
 		return
-	var safe_phase := JSON.stringify(phase)
-	var safe_detail := JSON.stringify(detail)
-	JavaScriptBridge.eval(
+	JavaScriptBridge.eval(_phase_script(phase, detail))
+
+
+func _phase_script(phase: String, detail: String) -> String:
+	return (
 		"window.__EB_SMOKE__ = window.__EB_SMOKE__ || {errors:[]};"
 		+ "window.__EB_SMOKE__.phase = %s;"
 		+ "window.__EB_SMOKE__.detail = %s;"
-		+ "window.__EB_SMOKE__.updatedAt = Date.now();" % [safe_phase, safe_detail]
-	)
+		+ "window.__EB_SMOKE__.updatedAt = Date.now();"
+	) % [JSON.stringify(phase), JSON.stringify(detail)]
 
 
 func report_error(message: String) -> void:

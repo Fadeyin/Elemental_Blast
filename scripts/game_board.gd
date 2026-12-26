@@ -2025,6 +2025,9 @@ func _draw():
 	
 	# ОТРИСОВКА BOARD VFX
 	for vfx in _match3_anims.board_vfx:
+		# Shake is already applied to the whole board by get_shake_offset().
+		if vfx.type == "shake":
+			continue
 		var k = vfx.t / vfx.d
 		var vfx_pos := _viewport_to_board_local(vfx.pos)
 		match vfx.type:
