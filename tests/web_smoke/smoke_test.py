@@ -22,7 +22,6 @@ DEFAULT_TIMEOUT_MS = 120_000
 PAGES_RETRY_INTERVAL_SEC = 20
 PAGES_MAX_ATTEMPTS = 9
 IGNORED_CONSOLE_PATTERNS = (
-    "Failed to load resource",
     "favicon",
 )
 
@@ -63,6 +62,12 @@ def _attach_log_collectors(page: Page, console_errors: list[str], page_errors: l
         if msg.type not in ("error", "warning"):
             return
         line = f"[{msg.type}] {msg.text}"
+        # Chromium emits these driver warnings on software-rendered CI workers.
+        if msg.type == "warning" and (
+            "Automatic fallback to software WebGL has been deprecated" in msg.text
+            or "GL Driver Message" in msg.text and "GPU stall due to ReadPixels" in msg.text
+        ):
+            return
         if _should_ignore_console_line(line):
             return
         console_errors.append(line)

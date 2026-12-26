@@ -9,6 +9,8 @@ func test_web_phase_formats_and_escapes_both_fields() -> void:
 
 
 func test_life_attack_draws_with_positionless_shake() -> void:
+	var previous_level := LevelManager.current_level
+	LevelManager.current_level = 3
 	var board = load("res://scenes/game_board.tscn").instantiate()
 	add_child_autofree(board)
 	await wait_process_frames(5)
@@ -21,3 +23,6 @@ func test_life_attack_draws_with_positionless_shake() -> void:
 	assert_true(board._match3_anims.board_vfx.any(func(v): return v.type == "shake"))
 	board.queue_redraw()
 	await wait_process_frames(3)
+	LevelManager.current_level = previous_level
+	UIFlow.clear_stack()
+	await wait_process_frames(2)

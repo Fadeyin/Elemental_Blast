@@ -3,7 +3,6 @@ extends Node
 # Глобальный fade-переход между сценами (меню ↔ бой).
 
 const FADE_DURATION := 0.4
-const SMOKE_FADE_DURATION := 0.05
 const HEADLESS_FADE_DURATION := 0.01
 
 var _overlay_layer: CanvasLayer
@@ -88,8 +87,6 @@ func _reset_overlay() -> void:
 
 
 func _get_fade_duration() -> float:
-	if WebSmokeTestBridge and WebSmokeTestBridge.is_active():
-		return SMOKE_FADE_DURATION
 	if OS.has_feature("headless"):
 		return HEADLESS_FADE_DURATION
 	return FADE_DURATION

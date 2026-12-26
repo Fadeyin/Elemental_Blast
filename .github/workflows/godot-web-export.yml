@@ -65,7 +65,7 @@ jobs:
           custom_features=""
           export_filter="all_resources"
           include_filter=""
-          exclude_filter=""
+          exclude_filter="addons/gut/*,addons/simple-gui-transitions/*,addons/ui_flow/examples/*,tests/*"
           export_path="build/web/index.html"
           encryption_include_filters=""
           encryption_exclude_filters=""
@@ -101,6 +101,14 @@ jobs:
       
       - name: Build Web Version
         run: |
+          # Editor plugins are not needed by the game and can crash on shutdown.
+          # Only change the disposable runner checkout, keeping runtime autoloads.
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          project = Path("project.godot")
+          project.write_bytes(re.sub(rb"(?ms)^\[editor_plugins\].*?(?=^\[|\Z)", b"", project.read_bytes()))
+          PY
           ./Godot_v${GODOT_VERSION}-stable_linux.x86_64 --headless --export-release "Web" build/web/index.html
       
       - name: Verify Build Output
@@ -192,6 +200,20 @@ jobs:
           path: build/web/
           retention-days: 14
       
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install smoke test dependencies
+        run: pip install -r tests/web_smoke/requirements.txt
+
+      - name: Install Playwright Chromium
+        run: playwright install chromium --with-deps
+
+      - name: Smoke test build artifact
+        run: python tests/web_smoke/smoke_test.py --serve-dir build/web --port 8765
+
       - name: Deploy to GitHub Pages
         if: |
           (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/cursor/godot-web-9125') ||
@@ -219,34 +241,6 @@ jobs:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
         timeout-minutes: 5
-
-  smoke-test:
-    name: Web Smoke Test
-    runs-on: ubuntu-latest
-    needs: export-web
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Download web build artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: web-build
-          path: build/web
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install smoke test dependencies
-        run: pip install -r tests/web_smoke/requirements.txt
-
-      - name: Install Playwright Chromium
-        run: playwright install chromium --with-deps
-
-      - name: Smoke test build artifact
-        run: python tests/web_smoke/smoke_test.py --serve-dir build/web --port 8765
 
       - name: Smoke test GitHub Pages
         if: github.ref == 'refs/heads/main'
