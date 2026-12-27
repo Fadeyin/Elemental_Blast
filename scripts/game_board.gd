@@ -186,6 +186,7 @@ var _player_made_valid_move: bool = false
 
 # Флаги защиты от повторного показа диалогов
 var _victory_dialog_shown: bool = false
+var _victory_result := {}
 var _defeat_dialog_shown: bool = false
 const LEVEL1_TUTORIAL_FLOW_PAGE_SCRIPT := preload("res://scripts/ui_flow/pages/level1_tutorial_flow_page.gd")
 const INGAME_BOOSTER_TUTORIAL_FLOW_PAGE_SCRIPT := preload("res://scripts/ui_flow/pages/ingame_booster_tutorial_flow_page.gd")
@@ -1066,6 +1067,8 @@ func _init_chips():
 
 func _init_enemies_from_config(cfg: Dictionary):
 	_level_ready_for_win = false
+	_victory_result.clear()
+	_victory_dialog_shown = false
 	enemies.clear()
 	enemies_initial_hp.clear()
 	_enemies_hit_this_turn.clear()
@@ -3202,6 +3205,10 @@ func _count_bonus_chips_on_player_field() -> int:
 
 
 func _on_level_completed():
+	# A blocked UIFlow push can be retried on subsequent frames. Only retry presentation.
+	if not _victory_result.is_empty():
+		_show_level_end_victory()
+		return
 	if LevelManager.is_editor_test_mode():
 		_return_to_editor_after_test()
 		return
@@ -3220,6 +3227,14 @@ func _on_level_completed():
 	var helmet_stage_before: int = LevelManager.get_mort_helmet_level()
 	var helmet_was_unlocked: bool = LevelManager.is_mort_helmet_unlocked()
 	
+	_victory_result = {
+		"mode": "victory",
+		"total": total_reward,
+		"base_reward": base_reward,
+		"chips_bonus": chips_bonus,
+		"bonus_chips_count": bonus_chips,
+		"coins_per_bonus_chip": COINS_PER_REMAINING_BONUS_CHIP,
+	}
 	LevelManager.add_coins(total_reward)
 	LevelManager.mark_level_completed()
 	
@@ -3227,17 +3242,10 @@ func _on_level_completed():
 	LevelManager.set_meta("mort_helmet_stage_before", helmet_stage_before)
 	LevelManager.set_meta("mort_helmet_unlocked_now", helmet_unlocked_now)
 	
-	_show_level_end_victory(total_reward, base_reward, chips_bonus, bonus_chips)
+	_show_level_end_victory()
 
-func _show_level_end_victory(total: int, base_reward: int, chips_bonus: int, bonus_chips_count: int) -> void:
-	if _push_level_end_flow_page({
-		"mode": "victory",
-		"total": total,
-		"base_reward": base_reward,
-		"chips_bonus": chips_bonus,
-		"bonus_chips_count": bonus_chips_count,
-		"coins_per_bonus_chip": COINS_PER_REMAINING_BONUS_CHIP,
-	}, _on_level_end_to_menu):
+func _show_level_end_victory() -> void:
+	if not _victory_dialog_shown and _push_level_end_flow_page(_victory_result, _on_level_end_to_menu):
 		_victory_dialog_shown = true
 
 func _on_level_end_to_menu() -> void:
