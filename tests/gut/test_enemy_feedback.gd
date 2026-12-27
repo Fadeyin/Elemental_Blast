@@ -31,6 +31,9 @@ func test_front_of_column_only_points_into_free_cell() -> void:
 	assert_eq(board._move_arrows.get(Vector2i(2, 4)), Vector2i.DOWN)
 	assert_false(board._is_arrow_target_free(Vector2i(2, 3)))
 	assert_false(board._is_arrow_target_free(Vector2i(8, 3)))
+	assert_true(board._has_unit_behind(2, 3))
+	assert_false(board._has_unit_behind(2, 2))
+	assert_false(board._has_unit_behind(2, 0))
 
 
 func test_detour_arrows_are_in_destination_cells() -> void:

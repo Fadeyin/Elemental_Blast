@@ -1896,7 +1896,9 @@ func _draw():
 		var tex_ov := -1
 		if m.has("texture_tier"):
 			tex_ov = int(m.get("texture_tier", -1))
-		_draw_enemy_monster(e_top_left, sz_use, m.hp, m.init_hp, m.id, m.alpha, float(m.get("attack_warn", 0.0)), tex_ov, bool(m.get("preserve_texture_aspect", false)))
+		var packed_row := m.hp < m.init_hp and tex_ov < 0 and _has_unit_behind(roundi(m.x), roundi(m.y))
+		_draw_enemy_monster(e_top_left, sz_use, m.hp, m.init_hp, m.id, m.alpha,
+			float(m.get("attack_warn", 0.0)), tex_ov, bool(m.get("preserve_texture_aspect", false)), packed_row)
 
 	for y in range(ENEMY_ROWS, ROWS):
 		for x in range(COLS):
@@ -2268,11 +2270,16 @@ func _draw_global_lives_bar_strip(origin_x: float, center_y: float, total_width:
 		var draw_rect := _fit_texture_rect_preserve_aspect(tex, bounds)
 		draw_texture_rect(tex, draw_rect, false)
 
+func _has_unit_behind(x: int, y: int) -> bool:
+	return (x >= 0 and x < COLS and y > 0 and y < ENEMY_ROWS
+		and (enemies[y - 1][x] > 0 or obstacles[y - 1][x] > 0))
+
+
 func _remaining_hits(hp: int, max_hp: int) -> String:
 	return str(hp) if hp > 0 and hp < max_hp else ""
 
 
-func _draw_monster_health_bar(top_left: Vector2, width: float, hp: int, max_hp: int, alpha: float = 1.0):
+func _draw_monster_health_bar(top_left: Vector2, width: float, hp: int, max_hp: int, alpha: float = 1.0, packed_row: bool = false):
 	var label := _remaining_hits(hp, max_hp)
 	if label.is_empty() or alpha <= 0.0:
 		return
@@ -2281,6 +2288,10 @@ func _draw_monster_health_bar(top_left: Vector2, width: float, hp: int, max_hp: 
 	var text_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	var bar_width := maxf(clampf(width * 0.66, 44.0, 100.0), text_size.x + 12.0)
 	var center := (top_left + Vector2(width * 0.5, -5.0)).round()
+	# In a stack, keep the badge in the top corner of this sprite, clear of the face behind it.
+	if packed_row:
+		bar_width = maxf(30.0, text_size.x + 8.0)
+		center = (top_left + Vector2(width - bar_width * 0.5 - 4.0, 12.0)).round()
 	var bounds := Rect2(center - Vector2(bar_width * 0.5, 10.0), Vector2(bar_width, 20.0))
 	draw_rect(bounds.grow(1.0), Color(0.14, 0.06, 0.04, alpha))
 	draw_rect(bounds, Color(1.0, 0.75, 0.32, alpha))
@@ -2306,7 +2317,7 @@ func _fit_texture_rect_preserve_aspect(tex: Texture2D, bounds: Rect2) -> Rect2:
 		out_size.y = bounds.size.x / texture_aspect
 	return Rect2(bounds.position + (bounds.size - out_size) * 0.5, out_size)
 
-func _draw_enemy_monster(top_left: Vector2, size_v: Vector2, hp: int, initial_hp: int, monster_id: int, alpha: float = 1.0, attack_warn_strength: float = 0.0, texture_tier_override: int = -1, preserve_texture_aspect: bool = false) -> void:
+func _draw_enemy_monster(top_left: Vector2, size_v: Vector2, hp: int, initial_hp: int, monster_id: int, alpha: float = 1.0, attack_warn_strength: float = 0.0, texture_tier_override: int = -1, preserve_texture_aspect: bool = false, packed_row: bool = false) -> void:
 	# Idle-анимация: "дыхание" и легкое покачивание на месте
 	var time = Time.get_ticks_msec() * 0.001
 	var phase = monster_id * 0.5
@@ -2417,7 +2428,7 @@ func _draw_enemy_monster(top_left: Vector2, size_v: Vector2, hp: int, initial_hp
 		mouth_color.a *= alpha
 		draw_line(Vector2(draw_center.x - m_w, mouth_y), Vector2(draw_center.x + m_w, mouth_y), mouth_color, 2.0)
 	
-	_draw_monster_health_bar(health_bar_top_left, health_bar_width, hp, initial_hp, alpha)
+	_draw_monster_health_bar(health_bar_top_left, health_bar_width, hp, initial_hp, alpha, packed_row)
 
 func _draw_wall_texture_in_cell(top_left: Vector2, size: Vector2, display_scale: float = 1.0) -> void:
 	var wall_bounds := Rect2(top_left, size)
