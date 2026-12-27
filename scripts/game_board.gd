@@ -201,7 +201,12 @@ var _field_layout_scale: float = 1.0
 var _field_layout_origin: Vector2 = Vector2.ZERO
 var _fatal_load_flow_open := false
 
+var _hits_font := FontVariation.new()
+
+
 func _ready():
+	_hits_font.base_font = GameFonts.digit_font
+	_hits_font.variation_embolden = 1.2
 	randomize()
 	_boot_async()
 
@@ -1334,6 +1339,7 @@ func _apply_damage_to_enemy_cell(tx: int, ty: int) -> void:
 					"is_boss": true, "boss_span": boss_span_dead
 				})
 				_match3_anims.monster_shakes[mid] = {"t": 0.0, "d": 0.45, "intensity": 12.0}
+			_refresh_enemy_intent_preview()
 			return
 	enemies[ty][tx] -= 1
 	_enemies_hit_this_turn[ty][tx] = true
@@ -2270,13 +2276,13 @@ func _draw_monster_health_bar(top_left: Vector2, width: float, hp: int, max_hp: 
 	var label := _remaining_hits(hp, max_hp)
 	if label.is_empty() or alpha <= 0.0:
 		return
-	var font: Font = GameFonts.digit_font if GameFonts else ThemeDB.fallback_font
-	var font_size := 17
+	var font: Font = _hits_font
+	var font_size := 21
 	var text_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-	var bar_width := maxf(clampf(width * 0.7, 44.0, 84.0), text_size.x + 12.0)
+	var bar_width := maxf(clampf(width * 0.66, 44.0, 100.0), text_size.x + 12.0)
 	var center := (top_left + Vector2(width * 0.5, -5.0)).round()
-	var bounds := Rect2(center - Vector2(bar_width * 0.5, 9.0), Vector2(bar_width, 18.0))
-	draw_rect(bounds.grow(2.0), Color(0.14, 0.06, 0.04, alpha))
+	var bounds := Rect2(center - Vector2(bar_width * 0.5, 10.0), Vector2(bar_width, 20.0))
+	draw_rect(bounds.grow(1.0), Color(0.14, 0.06, 0.04, alpha))
 	draw_rect(bounds, Color(1.0, 0.75, 0.32, alpha))
 	var inner := bounds.grow(-2.0)
 	draw_rect(inner, Color(0.06, 0.13, 0.22, alpha))
@@ -2507,6 +2513,7 @@ func _apply_projectile_hit_at_cell(tx: int, ty: int) -> void:
 						"spawn_after_player_turns": _player_turn_counter,
 					})
 				_obstacle_spawn_on_destroy.erase(key)
+		_refresh_enemy_intent_preview()
 		queue_redraw()
 		return
 	if enemies[ty][tx] > 0:
@@ -2646,6 +2653,7 @@ func _use_booster_on_cell(cell: Vector2i):
 	queue_redraw()
 
 func _apply_freeze():
+	_clear_enemy_intent_preview()
 	_freeze_turns = 1 # Останавливаем монстров на один ход (Корни)
 	var origin = _board_pixel_origin()
 	for y in range(ENEMY_ROWS):
