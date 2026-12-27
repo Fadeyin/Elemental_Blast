@@ -3235,8 +3235,7 @@ func _on_level_completed():
 		"bonus_chips_count": bonus_chips,
 		"coins_per_bonus_chip": COINS_PER_REMAINING_BONUS_CHIP,
 	}
-	LevelManager.add_coins(total_reward)
-	LevelManager.mark_level_completed()
+	LevelManager.mark_level_completed(total_reward)
 	
 	var helmet_unlocked_now: bool = (not helmet_was_unlocked) and LevelManager.is_mort_helmet_unlocked()
 	LevelManager.set_meta("mort_helmet_stage_before", helmet_stage_before)

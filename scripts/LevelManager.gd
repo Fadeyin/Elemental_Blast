@@ -127,7 +127,7 @@ func restart_current_level():
 		current_level = 1
 	_emit_start()
 
-func mark_level_completed():
+func mark_level_completed(reward: int = 0):
 	var stage_before: int = mort_helmet_level
 	var was_unlocked: bool = mort_helmet_unlocked
 	max_unlocked_level = max(max_unlocked_level, current_level)
@@ -152,11 +152,16 @@ func mark_level_completed():
 	# Сбрасываем выбранные усиления для следующего уровня
 	selected_prelevel_boosts = {"bomb": false, "arrow": false, "rainbow": false}
 	
-	_save_progress()
-	emit_signal("level_completed", current_level)
-	# Подготовить следующий уровень для следующего старта из меню
+	# Commit the next level and the reward together, before synchronous listeners.
+	var completed_level := current_level
 	current_level += 1
+	max_unlocked_level = maxi(max_unlocked_level, mini(current_level, get_max_level_number()))
+	if reward > 0:
+		player_coins += reward
 	_save_progress()
+	if reward > 0:
+		coins_changed.emit(player_coins)
+	level_completed.emit(completed_level)
 
 func mark_level_failed():
 	# При поражении обнуляем win streak и шлем Морта (стадия → 0).

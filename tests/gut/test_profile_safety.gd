@@ -131,3 +131,23 @@ func test_one_time_grants_survive_restart() -> void:
 	profile.purchase_starter_pack()
 	assert_eq(profile.get_coins(), start)
 	assert_eq(profile.booster_counts, counts)
+
+
+func test_victory_notifies_only_after_saving_reward_and_next_level() -> void:
+	profile.current_level = 3
+	var expected := profile.get_coins() + 60
+	var notifications := []
+	profile.coins_changed.connect(func(balance):
+		var cfg := ConfigFile.new()
+		assert_eq(cfg.load(profile.path), OK)
+		assert_eq(cfg.get_value("progress", "player_coins"), balance)
+		assert_eq(cfg.get_value("progress", "current_level"), 4)
+		assert_eq(cfg.get_value("progress", "max_unlocked_level"), 4)
+		notifications.append(balance)
+	)
+	profile.level_completed.connect(func(level): notifications.append(level))
+	profile.mark_level_completed(60)
+	assert_eq(notifications, [expected, 3])
+	_reload()
+	assert_eq(profile.current_level, 4)
+	assert_eq(profile.get_coins(), expected)
