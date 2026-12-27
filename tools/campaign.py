@@ -62,9 +62,11 @@ def main():
                     name = f"L{level:02}-{seed}"
                     start = time.monotonic()
                     try:
-                        log = run(name, engine + ["--fixed-fps", "30", "--quit-after", "10000",
+                        log = run(name, engine + ["--disable-render-loop", "--fixed-fps", "30", "--quit-after", "10000",
                                                   "-s", "res://tests/campaign_bot.gd", "--",
                                                   str(level), str(seed)], 30)
+                        if "TEARDOWN_DONE" not in log:
+                            raise ValueError("cleanup incomplete")
                         result, = re.findall(r"^BOT_RESULT (.+)$", log, re.M)
                         row = json.loads(result)
                         if (row["level"], row["seed"]) != (level, seed):

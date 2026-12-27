@@ -51,6 +51,7 @@ func _run() -> void:
 	if level == 1:
 		await _click(root.get_visible_rect().get_center())
 	var moves := []
+	var initial_coins: int = manager.player_coins
 	var outcome := "budget"
 	for step in limit:
 		var cell := _plan(board)
@@ -74,8 +75,23 @@ func _run() -> void:
 		if board._victory_dialog_shown or board._defeat_dialog_shown:
 			outcome = "win" if board._victory_dialog_shown else "loss"
 			break
+	if outcome == "win":
+		var cfg := ConfigFile.new()
+		if cfg.load(manager.SAVE_PATH) != OK or cfg.get_value("progress", "player_coins") != manager.player_coins or manager.player_coins <= initial_coins or cfg.get_value("progress", "current_level") != level + 1:
+			push_error("Victory progress was not saved")
+			quit(1)
+			return
 	print("BOT_RESULT ", JSON.stringify({"level":level, "seed":trial_seed, "targets":targets,
 		"start":start_hash, "memory":OS.get_static_memory_peak_usage(), "budget":limit, "moves":moves, "outcome":outcome}))
+	# Drain transient end-of-level UI before the engine destroys its autoloads.
+	print("TEARDOWN tweens=", get_processed_tweens().size())
+	board.set_process(false)
+	root.get_node("UIFlow").clear_stack()
+	for tween in get_processed_tweens():
+		tween.kill()
+	board.queue_free()
+	await _frames(4)
+	print("TEARDOWN_DONE")
 	quit()
 
 
