@@ -1,0 +1,117 @@
+extends SceneTree
+## One isolated run. A lost battle is a balance observation, not a broken test.
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await process_frame
+
+
+func _click(pos: Vector2) -> void:
+	await _frames(6)
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = pos
+		event.global_position = pos
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		root.push_input(event, true)
+		await process_frame
+	await _frames(94)
+
+
+func _run() -> void:
+	var profile := OS.get_environment("EB_TEST_PROFILE")
+	var args := OS.get_cmdline_user_args()
+	if profile.is_empty() or not OS.get_user_data_dir().replace("\\", "/").begins_with(profile + "/") or args.size() != 2:
+		push_error("Campaign bot requires an isolated profile, level and seed")
+		quit(1)
+		return
+	var level := int(args[0])
+	var trial_seed := int(args[1])
+	var manager = root.get_node("LevelManager")
+	manager.current_level = level
+	manager.shuffle_booster_tutorial_shown = true
+	manager.freeze_booster_tutorial_shown = true
+	manager.mort_helmet_tutorial_shown = true
+	manager.hammer_booster_tutorial_shown = true
+	manager.row_blast_booster_tutorial_shown = true
+	var limit := int(manager.get_level_config(level).moves)
+	change_scene_to_file("res://scenes/game_board.tscn")
+	await scene_changed
+	seed(trial_seed)
+	var board = current_scene
+	await _frames(40)
+	var targets: int = board._get_total_remaining_monsters()
+	var start_hash := hash(board.chips)
+	if level == 1:
+		await _click(root.get_visible_rect().get_center())
+	var moves := []
+	var outcome := "budget"
+	for step in limit:
+		var cell := _plan(board)
+		if cell.x < 0:
+			outcome = "no_group"
+			break
+		var field: Rect2 = board._get_player_field_rect_viewport()
+		var pos := field.position + field.size * Vector2((cell.x + 0.5) / 8.0, (cell.y - 9.5) / 6.0)
+		var before: int = board._player_turn_counter
+		var chip: int = board.chips[cell.y][cell.x]
+		await _click(pos)
+		var intro: bool = level == 1 and step == 0 and board._level1_tutorial_phase == 4
+		if intro:
+			await _click(root.get_visible_rect().get_center())
+		var left: int = board._get_total_remaining_monsters()
+		if (not intro and board._player_turn_counter != before + 1) or (board._victory_dialog_shown and (left != 0 or board._defeat_dialog_shown)):
+			push_error("Invalid battle state at step %s" % step)
+			quit(1)
+			return
+		moves.append([cell.x, cell.y, left, board._player_lives_remaining, chip])
+		if board._victory_dialog_shown or board._defeat_dialog_shown:
+			outcome = "win" if board._victory_dialog_shown else "loss"
+			break
+	print("BOT_RESULT ", JSON.stringify({"level":level, "seed":trial_seed, "targets":targets,
+		"start":start_hash, "memory":OS.get_static_memory_peak_usage(), "budget":limit, "moves":moves, "outcome":outcome}))
+	quit()
+
+
+func _plan(b) -> Vector2i:
+	var best:=Vector2i(-1,-1)
+	var score := -1
+	for y in range(10,16):
+		for x in 8:
+			var t:int=b.chips[y][x]
+			var value:=0
+			if t < -1:
+				# Prefer board bonuses, especially adjacent combinations.
+				value=180 if t==-2 else 120
+				for offset in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+					var q=Vector2i(x,y)+offset
+					if q.x>=0 and q.x<8 and q.y>=10 and q.y<16 and b.chips[q.y][q.x]<-1:
+						value+=190
+			else:
+				var g:Array=b._get_cluster_at(x,y)
+				if g.size()<2: continue
+				var shots={}
+				for c in g: shots[c.x]=shots.get(c.x,0)+1
+				value=g.size()
+				if g.size()>=6: value+=75+10*(g.size()-6)
+				# Estimate effective hits from the front, accounting for obstacles.
+				for col in shots:
+					var left:int=shots[col]
+					for r in range(9,-1,-1):
+						var hp:int=b.enemies[r][col]
+						if b.obstacles[r][col]>0:
+							left=maxi(0,left-b.obstacles[r][col])
+						elif hp>0:
+							value+=mini(hp,left)*8+r+(27 if r==9 else 0)+(5 if hp<=left else 0)
+							left-=hp
+						if left<=0: break
+			if value>score:
+				score=value
+				best=Vector2i(x,y)
+	return best
