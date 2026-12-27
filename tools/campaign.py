@@ -18,6 +18,7 @@ def main():
     parser.add_argument("--seeds", type=int, default=20)
     parser.add_argument("--first", type=int, default=9102)
     parser.add_argument("--levels", nargs="+", type=int, default=range(1, 51))
+    parser.add_argument("--batch", action="store_true", help="Reuse one engine per level, restoring the baseline profile between seeds")
     args = parser.parse_args()
     if args.seeds < 1 or not set(args.levels) <= set(range(1, 51)):
         parser.error("Expected positive trials and levels 1..50")
@@ -57,6 +58,34 @@ def main():
         run("import", engine + ["--import", "res://tools/import.tscn"], 180)
         settings.write_bytes(original)
         with (out / "results.jsonl").open("w", encoding="utf8") as stream:
+            if args.batch:
+                for level in args.levels:
+                    for attempt in range(2):
+                        name = f"batch-{level:02}-{attempt}"
+                        try:
+                            log = run(name, engine + ["--disable-render-loop", "--single-threaded-scene",
+                                "--fixed-fps", "30", "-s", "res://tests/campaign_bot.gd",
+                                "--", str(level), str(args.first), str(args.seeds)], 30 * args.seeds)
+                            break
+                        except RuntimeError:
+                            failures += 1
+                            if attempt or "TEARDOWN_DONE" not in (out / (name + ".log")).read_text(errors="replace"):
+                                raise
+                            print(name, "FAILED, retrying with original seed range", flush=True)
+                    blocks = log.split("BOT_START ")[1:]
+                    if len(blocks) != args.seeds:
+                        raise ValueError(f"Incomplete battle set for level {level}")
+                    for seed, block in enumerate(blocks, args.first):
+                        if block.count("TEARDOWN_DONE") != 1:
+                            raise ValueError("Missing cleanup marker")
+                        result, = re.findall(r"^BOT_RESULT (.+)$", block, re.M)
+                        row = json.loads(result)
+                        if (row["level"], row["seed"]) != (level, seed):
+                            raise ValueError("Unexpected trial ID")
+                        (out / f"L{level:02}-{seed}.log").write_text("BOT_START " + block, encoding="utf8")
+                        print(json.dumps(row), file=stream, flush=True)
+                    print(f"L{level:02} {args.seeds} trials", flush=True)
+                return int(bool(failures))
             for seed in range(args.first, args.first + args.seeds):
                 for level in args.levels:
                     name = f"L{level:02}-{seed}"
