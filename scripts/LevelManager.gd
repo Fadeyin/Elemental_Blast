@@ -330,10 +330,10 @@ func purchase_prelevel_boosts(boost_type: String) -> bool:
 	if not prelevel_boosts.has(boost_type):
 		return false
 	var cost := get_prelevel_boost_pack_cost(boost_type)
-	if not spend_coins(cost):
+	if not _debit_coins(cost):
 		return false
 	prelevel_boosts[boost_type] += PRELEVEL_BOOST_PACK_COUNT
-	_save_progress()
+	_commit_balance()
 	return true
 
 func use_prelevel_boost(boost_type: String) -> bool:
@@ -545,22 +545,31 @@ func get_max_level_number() -> int:
 	return max_num
 
 func add_coins(amount: int):
+	if amount < 0:
+		return
 	player_coins += amount
-	_save_progress()
-	emit_signal("coins_changed", player_coins)
+	_commit_balance()
 
 func set_coins_cheat(amount: int) -> void:
 	player_coins = maxi(0, amount)
+	_commit_balance()
+
+# Persist the debit and the item together before notifying synchronous listeners.
+func _commit_balance() -> void:
 	_save_progress()
 	emit_signal("coins_changed", player_coins)
 
+func _debit_coins(amount: int) -> bool:
+	if amount < 0 or player_coins < amount:
+		return false
+	player_coins -= amount
+	return true
+
 func spend_coins(amount: int) -> bool:
-	if player_coins >= amount:
-		player_coins -= amount
-		_save_progress()
-		emit_signal("coins_changed", player_coins)
-		return true
-	return false
+	if not _debit_coins(amount):
+		return false
+	_commit_balance()
+	return true
 
 func get_coins() -> int:
 	return player_coins
@@ -609,34 +618,34 @@ func is_golden_pass_premium_claimed(tier_index: int) -> bool:
 	return bool(golden_pass_premium_claimed[tier_index])
 
 func can_claim_golden_pass_free(tier_index: int) -> bool:
-	return tier_index < get_golden_pass_unlocked_tiers() and not is_golden_pass_free_claimed(tier_index)
+	return tier_index >= 0 and tier_index < get_golden_pass_unlocked_tiers() and not is_golden_pass_free_claimed(tier_index)
 
 func can_claim_golden_pass_premium(tier_index: int) -> bool:
-	return golden_pass_purchased and tier_index < get_golden_pass_unlocked_tiers() and not is_golden_pass_premium_claimed(tier_index)
+	return golden_pass_purchased and tier_index >= 0 and tier_index < get_golden_pass_unlocked_tiers() and not is_golden_pass_premium_claimed(tier_index)
 
 func claim_golden_pass_free(tier_index: int) -> bool:
 	if not can_claim_golden_pass_free(tier_index):
 		return false
-	var reward: Dictionary = get_golden_pass_tier_reward(tier_index)
-	if not reward.has("free"):
-		return false
-	if not _apply_golden_pass_reward(reward["free"]):
-		return false
-	golden_pass_free_claimed[tier_index] = true
-	_save_progress()
-	emit_signal("golden_pass_state_changed")
-	return true
+	return _claim_golden_pass_reward(tier_index, "free", golden_pass_free_claimed)
 
 func claim_golden_pass_premium(tier_index: int) -> bool:
 	if not can_claim_golden_pass_premium(tier_index):
 		return false
-	var reward: Dictionary = get_golden_pass_tier_reward(tier_index)
-	if not reward.has("premium"):
+	return _claim_golden_pass_reward(tier_index, "premium", golden_pass_premium_claimed)
+
+func _claim_golden_pass_reward(tier_index: int, track: String, claimed: Array) -> bool:
+	var reward := get_golden_pass_tier_reward(tier_index)
+	if not reward.has(track):
 		return false
-	if not _apply_golden_pass_reward(reward["premium"]):
+	var applied := _apply_golden_pass_reward_silent(reward[track])
+	if not applied.ok:
 		return false
-	golden_pass_premium_claimed[tier_index] = true
+	claimed[tier_index] = true
 	_save_progress()
+	if applied.emit_coins:
+		emit_signal("coins_changed", player_coins)
+	if applied.emit_boosters:
+		emit_signal("boosters_changed")
 	emit_signal("golden_pass_state_changed")
 	return true
 
@@ -691,10 +700,10 @@ func claim_all_golden_pass_rewards() -> int:
 func purchase_golden_pass_with_coins() -> bool:
 	if golden_pass_purchased:
 		return true
-	if not spend_coins(GOLDEN_PASS_PREMIUM_PRICE_COINS):
+	if not _debit_coins(GOLDEN_PASS_PREMIUM_PRICE_COINS):
 		return false
 	golden_pass_purchased = true
-	_save_progress()
+	_commit_balance()
 	emit_signal("golden_pass_state_changed")
 	return true
 
@@ -705,20 +714,6 @@ func _booster_type_from_pass_id(pass_id: String) -> BoosterType:
 		"shuffle": return BoosterType.SHUFFLE
 		"freeze": return BoosterType.FREEZE
 		_: return BoosterType.HAMMER
-
-func _apply_golden_pass_reward(entry: Dictionary) -> bool:
-	var silent: Dictionary = _apply_golden_pass_reward_silent(entry)
-	if not silent.get("ok", false):
-		return false
-	if silent.get("emit_coins", false):
-		_save_progress()
-		emit_signal("coins_changed", player_coins)
-	elif silent.get("emit_boosters", false):
-		_save_progress()
-		emit_signal("boosters_changed")
-	else:
-		_save_progress()
-	return true
 
 func _apply_golden_pass_reward_silent(entry: Dictionary) -> Dictionary:
 	var out := {"ok": false, "emit_coins": false, "emit_boosters": false}
@@ -809,10 +804,10 @@ func buy_booster(type: BoosterType) -> bool:
 	if not is_ingame_booster_unlocked_at_current_level(type):
 		return false
 	var qty := get_ingame_booster_pack_quantity(type)
-	if not spend_coins(INGAME_BOOSTER_PACK_COST):
+	if not _debit_coins(INGAME_BOOSTER_PACK_COST):
 		return false
 	booster_counts[type] = booster_counts.get(type, 0) + qty
-	_save_progress()
+	_commit_balance()
 	emit_signal("boosters_changed")
 	return true
 
@@ -874,6 +869,9 @@ func purchase_best_pack():
 func is_starter_pack_purchased() -> bool:
 	return starter_pack_purchased
 
+func _progress_path() -> String:
+	return SAVE_PATH
+
 func _save_progress():
 	var cfg := ConfigFile.new()
 	cfg.set_value("progress", "current_level", current_level)
@@ -913,11 +911,11 @@ func _save_progress():
 	cfg.set_value("golden_pass", "free_claimed", golden_pass_free_claimed)
 	cfg.set_value("golden_pass", "premium_claimed", golden_pass_premium_claimed)
 	
-	cfg.save(SAVE_PATH)
+	cfg.save(_progress_path())
 
 func _load_progress():
 	var cfg := ConfigFile.new()
-	var err = cfg.load(SAVE_PATH)
+	var err = cfg.load(_progress_path())
 	if err == OK:
 		current_level = int(cfg.get_value("progress", "current_level", 1))
 		max_unlocked_level = int(cfg.get_value("progress", "max_unlocked_level", 1))
