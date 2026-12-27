@@ -1896,7 +1896,7 @@ func _draw():
 		var tex_ov := -1
 		if m.has("texture_tier"):
 			tex_ov = int(m.get("texture_tier", -1))
-		var packed_row := m.hp < m.init_hp and tex_ov < 0 and _has_unit_behind(roundi(m.x), roundi(m.y))
+		var packed_row: bool = m.hp < m.init_hp and tex_ov < 0 and _has_unit_behind(roundi(m.x), roundi(m.y))
 		_draw_enemy_monster(e_top_left, sz_use, m.hp, m.init_hp, m.id, m.alpha,
 			float(m.get("attack_warn", 0.0)), tex_ov, bool(m.get("preserve_texture_aspect", false)), packed_row)
 
