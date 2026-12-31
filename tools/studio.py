@@ -81,7 +81,7 @@ def main():
     counts = {key: int(value) for key, value in re.findall(
         r"^(Tests|Passing Tests|Failing Tests)[ \t]+(\d+)", gut, re.M)}
     results["gut"]["counts"] = counts
-    if counts.get("Tests", 0) < 58 or counts.get("Passing Tests") != counts["Tests"]:
+    if counts.get("Tests", 0) < 75 or counts.get("Passing Tests") != counts["Tests"]:
         results["gut"]["ok"] = False
         print("GUT incomplete or failing:", counts)
     # GUT writes progress too. Never reuse its profile for the campaign test.
@@ -109,6 +109,40 @@ def main():
             run(name + "_frame", ["ffmpeg", "-i", str(movie), "-ss", str(timestamp),
                                   "-frames:v", "1", str(frame)])
             results[name + "_frame"]["ok"] &= frame.is_file()
+    # Separate battle profiles prevent rewards and tutorials leaking between maps.
+    for level in range(2, 11):
+        name = f"bot_{level:03d}"
+        home = out / name
+        home.mkdir()
+        profile = dict(env, EB_TEST_PROFILE=home.as_posix())
+        for key in ("APPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "HOME"):
+            profile[key] = str(home)
+        seed = 9102
+        log = run(name, engine + ["--fixed-fps", "30", "--quit-after", "10000",
+                                  "-s", "res://tests/campaign_bot.gd", "--", str(level), str(seed)], profile)
+        lines = re.findall(r"^BOT_RESULT (.+)$", log, re.M)
+        check = results[name]
+        if len(lines) != 1 or "TEARDOWN_DONE" not in log:
+            check["ok"] = False
+            check["errors"].append("Missing cleanup marker or invalid battle result count")
+            continue
+        try:
+            battle = json.loads(lines[0])
+            moves = battle["moves"]
+            outcome = battle["outcome"]
+            valid = (battle["level"] == level and battle["seed"] == seed and battle["targets"] > 0
+                     and moves and len(moves) <= battle["budget"] and (
+                         (outcome == "win" and moves[-1][2] == 0 and moves[-1][3] > 0)
+                         or (outcome == "loss" and moves[-1][3] == 0)
+                         or (outcome == "budget" and len(moves) == battle["budget"])))
+        except (KeyError, IndexError, TypeError, ValueError):
+            check["ok"] = False
+            check["errors"].append("Malformed battle result")
+            continue
+        check["battle"] = battle
+        if not valid:
+            check["ok"] = False
+            check["errors"].append("Invalid battle result")
     snapshot.cleanup()
     passed = version.startswith("4.6.") and all(r["ok"] for r in results.values())
     report = dict(sha=sha, dirty=dirty, version=version, required="4.6.x", passed=passed, checks=results)
