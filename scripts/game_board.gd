@@ -181,6 +181,7 @@ var _player_made_valid_move: bool = false
 var _victory_dialog_shown: bool = false
 var _victory_result := {}
 var _defeat_dialog_shown: bool = false
+var _defeat_pending := false
 const LEVEL1_TUTORIAL_FLOW_PAGE_SCRIPT := preload("res://scripts/ui_flow/pages/level1_tutorial_flow_page.gd")
 const INGAME_BOOSTER_TUTORIAL_FLOW_PAGE_SCRIPT := preload("res://scripts/ui_flow/pages/ingame_booster_tutorial_flow_page.gd")
 const SIMPLE_MESSAGE_FLOW_PAGE_SCRIPT := preload("res://scripts/ui_flow/pages/simple_message_flow_page.gd")
@@ -1433,6 +1434,8 @@ func _init_obstacles_from_config(cfg: Dictionary):
 func _init_player_lives_for_level() -> void:
 	_player_lives_remaining = TOTAL_LIVES_PER_LEVEL
 	_defeat_refill_index = 0
+	_defeat_pending = false
+	_defeat_dialog_shown = false
 
 func _get_defeat_refill_cost() -> int:
 	if DEFEAT_REFILL_COSTS.is_empty():
@@ -2554,31 +2557,46 @@ func _process(delta: float) -> void:
 		_refresh_enemy_intent_preview()
 	# Автопобеда/поражение и шаги врагов после завершения всех эффектов
 	if bool(anim_tick.get("combat_idle", false)):
-		# Отложенные спавны (порталы): раньше обрабатывались только после хода врагов —
-		# при пустом поле и уже наступившем ходе игрока волна не появлялась до следующего хода.
-		if _use_scheduled_spawns:
-			var anim_count_before_spawn := _match3_anims.enemy_move_anims.size()
-			_process_scheduled_spawns()
-			if _match3_anims.enemy_move_anims.size() > anim_count_before_spawn:
-				set_process(true)
-		if not _defeat_dialog_shown and _player_lives_remaining <= 0:
-			_on_level_failed()
-		elif _check_level_completed() and not _victory_dialog_shown:
-			_on_level_completed()
-		elif _enemy_move_pending:
-			var attack_warn_started := _enemy_attack_warn_pending
-			_enemy_move_step()
-			_enemy_move_pending = false
-			if not attack_warn_started and not _enemy_attack_warn_pending:
-				_refresh_enemy_intent_preview()
-		elif _should_show_enemy_intent_preview() and not _danger_attack_columns.is_empty():
-			queue_redraw()
+		_resolve_idle_combat()
 	# после анимаций ничего не применяем — мы уже обновили enemies напрямую
 	if _needs_ui_update:
 		_needs_ui_update = false
 		_update_ui()
 	_try_advance_level1_tutorial_to_goals_step()
 	queue_redraw()
+
+
+# Resolve only after hits settle. An existing outcome owns this board until a paid refill.
+func _resolve_idle_combat() -> void:
+	if not _victory_result.is_empty():
+		_show_level_end_victory()
+		return
+	if _defeat_dialog_shown:
+		return
+	if _defeat_pending:
+		_show_level_end_defeat_no_lives()
+		return
+	if _player_lives_remaining <= 0:
+		_enemy_move_pending = false
+		_on_level_failed()
+		return
+	if _use_scheduled_spawns:
+		var before := _match3_anims.enemy_move_anims.size()
+		_process_scheduled_spawns()
+		if _match3_anims.enemy_move_anims.size() > before:
+			set_process(true)
+	# Both queues and all goals must be exhausted before cancelling the enemy response.
+	if _check_level_completed():
+		_enemy_move_pending = false
+		_on_level_completed()
+	elif _enemy_move_pending:
+		var attack_warn_started := _enemy_attack_warn_pending
+		_enemy_move_step()
+		_enemy_move_pending = false
+		if not attack_warn_started and not _enemy_attack_warn_pending:
+			_refresh_enemy_intent_preview()
+	elif _should_show_enemy_intent_preview() and not _danger_attack_columns.is_empty():
+		queue_redraw()
 
 
 func _spawn_new_chips_with_fall():
@@ -2608,6 +2626,8 @@ func _spawn_new_chips_with_fall():
 		set_process(true)
 
 func _unhandled_input(event):
+	if _defeat_pending or _defeat_dialog_shown or not _victory_result.is_empty():
+		return
 	if event is InputEventMouseMotion:
 		queue_redraw()
 		return
@@ -3187,7 +3207,7 @@ func _check_level_completed() -> bool:
 	if not _level_ready_for_win:
 		return false
 	# Нельзя засчитать победу, пока открыт диалог поражения
-	if _defeat_dialog_shown:
+	if _defeat_dialog_shown or _defeat_pending or _player_lives_remaining <= 0:
 		return false
 	# Победа: выполнены все цели; живые враги и препятствия на поле не отменяют победу
 	if _level_targets.is_empty():
@@ -3214,6 +3234,8 @@ func _count_bonus_chips_on_player_field() -> int:
 
 
 func _on_level_completed():
+	if _defeat_pending or _defeat_dialog_shown:
+		return
 	# A blocked UIFlow push can be retried on subsequent frames. Only retry presentation.
 	if not _victory_result.is_empty():
 		_show_level_end_victory()
@@ -3277,6 +3299,9 @@ func _show_level_end_defeat_no_lives() -> void:
 		_defeat_dialog_shown = true
 
 func _on_defeat_no_lives_to_menu() -> void:
+	if not _defeat_pending or not _defeat_dialog_shown:
+		return
+	_defeat_pending = false
 	if LevelManager.is_editor_test_mode():
 		_return_to_editor_after_test()
 		return
@@ -3284,6 +3309,9 @@ func _on_defeat_no_lives_to_menu() -> void:
 	SceneTransition.change_scene_to("res://scenes/main_menu.tscn")
 
 func _on_defeat_refill_lives() -> void:
+	if not _defeat_pending or not _defeat_dialog_shown:
+		return
+	_defeat_pending = false
 	var cost = _get_defeat_refill_cost()
 	if cost > 0 and LevelManager.spend_coins(cost):
 		_clear_board_vfx_after_refill()
@@ -3298,6 +3326,9 @@ func _on_defeat_refill_lives() -> void:
 		SceneTransition.change_scene_to("res://scenes/main_menu.tscn")
 
 func _on_level_failed():
+	if _defeat_dialog_shown or not _victory_result.is_empty():
+		return
+	_defeat_pending = true
 	if LevelManager.is_editor_test_mode():
 		_return_to_editor_after_test()
 		return
