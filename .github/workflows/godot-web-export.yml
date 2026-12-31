@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - cursor/godot-web-9125
+      - 'codex/ci-check-*'
   pull_request:
     branches:
       - main
@@ -51,6 +52,32 @@ jobs:
           
           chmod +x Godot_v${GODOT_VERSION}-stable_linux.x86_64
           
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check committed game before export
+        id: studio
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          export TMPDIR="$RUNNER_TEMP/studio"
+          mkdir -p "$TMPDIR"
+          python tools/studio.py --godot "$GITHUB_WORKSPACE/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+
+      - name: Save studio diagnostics
+        if: always() && steps.studio.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/studio/elemental-m0-*/report.json
+            ${{ runner.temp }}/studio/elemental-m0-*/*.log
+          retention-days: 7
+          if-no-files-found: error
+
       - name: Setup Export Preset
         run: |
           mkdir -p build/web
@@ -200,11 +227,6 @@ jobs:
           path: build/web/
           retention-days: 14
       
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
       - name: Install smoke test dependencies
         run: pip install -r tests/web_smoke/requirements.txt
 
