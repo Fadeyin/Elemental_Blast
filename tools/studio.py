@@ -22,6 +22,7 @@ def main():
     out = Path(tempfile.mkdtemp(prefix="elemental-m0-"))
     print(out, flush=True)
     env = os.environ.copy()
+    env.pop("EB_REPLAY", None)
     for key in ("APPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
         env[key] = str(out / key)
         (out / key).mkdir(exist_ok=True)
@@ -143,6 +144,32 @@ def main():
         if not valid:
             check["ok"] = False
             check["errors"].append("Invalid battle result")
+    # Replay recorded clicks, not a second pass of the bot planner.
+    source = results["bot_006"]
+    if source["ok"]:
+        original = source["battle"]
+        replay = out / "L06-replay.json"
+        replay.write_text(json.dumps(original), encoding="utf8")
+        home = out / "replay-profile"
+        home.mkdir()
+        profile = dict(env, EB_TEST_PROFILE=home.as_posix(), EB_REPLAY=str(replay))
+        for key in ("APPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "HOME"):
+            profile[key] = str(home)
+        trace = run("replay_006", engine + ["--fixed-fps", "30", "--quit-after", "10000",
+                    "-s", "res://tests/campaign_bot.gd", "--", "6", str(original["seed"])], profile)
+        check = results["replay_006"]
+        try:
+            line, = re.findall(r"^BOT_RESULT (.+)$", trace, re.M)
+            repeated = json.loads(line)
+            check["same"] = all(original[k] == repeated[k] for k in
+                                ("seed", "level", "targets", "moves", "boards", "outcome"))
+            check["states"] = len(original["boards"])
+            check["ok"] &= (check["same"] and original["chip_vfx"] and not repeated["chip_vfx"]
+                            and "TEARDOWN_DONE" in trace and check["states"] == len(original["moves"]) + 1)
+        except (KeyError, TypeError, ValueError):
+            check["ok"] = False
+        if not check["ok"]:
+            check["errors"].append("Replay failed or board changed with chip effects disabled")
     snapshot.cleanup()
     passed = version.startswith("4.6.") and all(r["ok"] for r in results.values())
     report = dict(sha=sha, dirty=dirty, version=version, required="4.6.x", passed=passed, checks=results)

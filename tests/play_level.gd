@@ -93,8 +93,8 @@ func _run() -> void:
 	var board = current_scene
 	if board.scene_file_path != BOARD:
 		return _fail("wrong scene")
-	# _ready randomizes the global RNG, then waits one frame to fill the board.
-	seed(LEVEL_SEED)
+	board.set_gameplay_seed(LEVEL_SEED)
+	var recorded_seed: int = board.gameplay_seed
 	await _frames(48)
 	stage = "intro"
 	print("targets ", board._get_total_remaining_monsters(), " phase ", board._level1_tutorial_phase)
@@ -156,7 +156,7 @@ func _run() -> void:
 	if cfg.get_value("progress", "player_coins") != coins_before + reward:
 		return _fail("reward not saved")
 	print("LEVEL_PASS ", JSON.stringify({
-		"seed": LEVEL_SEED, "level": completed[0], "moves": moves, "reward": reward,
+		"seed": recorded_seed, "level": completed[0], "moves": moves, "reward": reward,
 		"saved_level": manager.current_level, "victory_frame": victory_frame
 	}))
 	quit(0)

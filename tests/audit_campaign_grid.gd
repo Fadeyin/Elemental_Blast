@@ -87,7 +87,7 @@ func record_battle() -> void:
 	change_scene_to_file(BOARD)
 	await scene_changed
 	var board = current_scene
-	seed(2012)
+	board.set_gameplay_seed(2012)
 	await frames(85)
 	if int(board.enemies[5][7]) != 3 or int(board.obstacles[5][6]) <= 0:
 		push_error("L12 repaired enemy and original obstacle missing")

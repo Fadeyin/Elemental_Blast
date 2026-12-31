@@ -202,13 +202,39 @@ var _field_layout_scale: float = 1.0
 var _field_layout_origin: Vector2 = Vector2.ZERO
 var _fatal_load_flow_open := false
 
+# Board decisions must not consume the global stream used by particles and shake.
+var _chip_rng := RandomNumberGenerator.new()
+var _unit_rng := RandomNumberGenerator.new()
+var gameplay_seed: int
+var chip_vfx_enabled := true
+var _generation_started := false
+
+
+func set_gameplay_seed(value: int) -> void:
+	if _generation_started:
+		push_error("Replay seed must be supplied before generation")
+		return
+	gameplay_seed = value
+	_chip_rng.seed = value
+	_unit_rng.seed = value ^ 0x41c64e6d
+
+
+func _shuffle_with(items: Array, rng: RandomNumberGenerator) -> void:
+	for i in range(items.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var item = items[i]
+		items[i] = items[j]
+		items[j] = item
+
+
 var _hits_font := FontVariation.new()
 
 
 func _ready():
 	_hits_font.base_font = GameFonts.digit_font
 	_hits_font.variation_embolden = 1.2
-	randomize()
+	_chip_rng.randomize()
+	set_gameplay_seed(_chip_rng.randi())
 	_boot_async()
 
 func _boot_async() -> void:
@@ -219,6 +245,8 @@ func _boot_async() -> void:
 			break
 		await get_tree().process_frame
 	await get_tree().process_frame
+	_generation_started = true
+	print("BOARD_SEED ", gameplay_seed)
 	var init_err: String = _execute_board_initialization()
 	if init_err != "":
 		push_error("[GameBoard] " + init_err)
@@ -1060,7 +1088,7 @@ func _init_chips():
 		for x in range(COLS):
 			var idx := -1
 			if y >= ENEMY_ROWS:
-				idx = int(randi() % CHIP_COLORS.size())
+				idx = int(_chip_rng.randi() % CHIP_COLORS.size())
 			row.append(idx)
 		chips.append(row)
 
@@ -1164,7 +1192,7 @@ func _init_enemies_from_config(cfg: Dictionary):
 			all_monsters.append(1)
 			_level_targets[1] = int(_level_targets.get(1, 0)) + 1
 	
-	all_monsters.shuffle()
+	_shuffle_with(all_monsters, _unit_rng)
 	_monster_spawn_queue = all_monsters
 
 	# Начальное заполнение: три ряда монстров; на уровне 1 — по центру поля врагов, иначе сверху
@@ -2608,7 +2636,7 @@ func _spawn_new_chips_with_fall():
 		for y in range(ROWS - 1, ENEMY_ROWS - 1, -1):
 			if chips[y][x] == -1:
 				any = true
-				var color = int(randi() % CHIP_COLORS.size())
+				var color = int(_chip_rng.randi() % CHIP_COLORS.size())
 				chips[y][x] = color
 				new_anims.append({
 					"x": x,
@@ -2805,7 +2833,7 @@ func _apply_booster_shuffle():
 			if chips[y][x] != -1:
 				colors.append(chips[y][x])
 	
-	colors.shuffle()
+	_shuffle_with(colors, _chip_rng)
 	
 	var idx = 0
 	for y in range(ENEMY_ROWS, ROWS):
@@ -3069,7 +3097,7 @@ func _combo_mega_blast():
 				all_cells.append(Vector2i(x, y))
 	
 	# Перемешиваем для хаотичного эффекта
-	all_cells.shuffle()
+	_shuffle_with(all_cells, _chip_rng)
 	
 	# Взрываем группами по 5-7 фишек с небольшой задержкой
 	var batch_size = 6
@@ -3155,7 +3183,7 @@ func _get_most_frequent_color_idx() -> int:
 	var bests := []
 	for c in counts:
 		if counts[c] == max_c: bests.append(c)
-	return bests[randi() % bests.size()]
+	return bests[_chip_rng.randi() % bests.size()]
 
 func _activate_rainbow_chip(rx: int, ry: int, trigger_move: bool = true):
 	var target_color = _get_most_frequent_color_idx()
@@ -4188,6 +4216,8 @@ func _apply_gravity_up():
 	_spawn_new_chips_with_fall()
 
 func _add_chip_pop_vfx(x: int, y: int, color_idx: int):
+	if not chip_vfx_enabled:
+		return
 	var vp_size = _get_layout_viewport_size()
 	var origin = _board_pixel_origin()
 	var y_pos = 0.0
@@ -4354,7 +4384,7 @@ func _place_bonus_chips_in_valid_cells(bonus_list: Array, with_anim: bool) -> Ar
 		for x in range(COLS):
 			if _is_valid_mort_helmet_cell(x, y):
 				valid_cells.append(Vector2i(x, y))
-	valid_cells.shuffle()
+	_shuffle_with(valid_cells, _chip_rng)
 	var placed: Array = []
 	var n: int = min(bonus_list.size(), valid_cells.size())
 	for i in range(n):

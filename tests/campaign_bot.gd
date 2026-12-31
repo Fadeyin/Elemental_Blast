@@ -71,18 +71,33 @@ func _battle(manager, level: int, trial_seed: int) -> bool:
 	var limit := int(manager.get_level_config(level).moves)
 	change_scene_to_file("res://scenes/game_board.tscn")
 	await scene_changed
-	seed(trial_seed)
 	var board = current_scene
+	board.set_gameplay_seed(trial_seed)
+	var replay_path := OS.get_environment("EB_REPLAY")
+	var inputs := []
+	if not replay_path.is_empty():
+		var record = JSON.parse_string(FileAccess.get_file_as_string(replay_path))
+		if not record is Dictionary or int(record.level) != level or int(record.seed) != trial_seed:
+			return false
+		inputs = record.moves
+		board.chip_vfx_enabled = false
 	await _frames(40)
 	var targets: int = board._get_total_remaining_monsters()
 	var start_hash := hash(board.chips)
+	var trace := [board.chips.slice(10, 16, 1, true)]
 	if level == 1:
 		await _click(root.get_visible_rect().get_center())
 	var moves := []
 	var initial_coins: int = manager.player_coins
 	var outcome := "budget"
 	for step in limit:
-		var cell := _plan(board)
+		var cell: Vector2i
+		if replay_path.is_empty():
+			cell = _plan(board)
+		else:
+			if step >= inputs.size():
+				return false
+			cell = Vector2i(int(inputs[step][0]), int(inputs[step][1]))
 		if cell.x < 0:
 			outcome = "no_group"
 			break
@@ -98,6 +113,7 @@ func _battle(manager, level: int, trial_seed: int) -> bool:
 		if (not intro and board._player_turn_counter != before + 1) or (board._victory_dialog_shown and (left != 0 or board._defeat_dialog_shown)):
 			push_error("Invalid battle state at step %s" % step)
 			return false
+		trace.append(board.chips.slice(10, 16, 1, true))
 		moves.append([cell.x, cell.y, left, board._player_lives_remaining, chip])
 		if board._victory_dialog_shown or board._defeat_dialog_shown:
 			outcome = "win" if board._victory_dialog_shown else "loss"
@@ -107,7 +123,7 @@ func _battle(manager, level: int, trial_seed: int) -> bool:
 		if cfg.load(manager.SAVE_PATH) != OK or cfg.get_value("progress", "player_coins") != manager.player_coins or manager.player_coins <= initial_coins or cfg.get_value("progress", "current_level") != level + 1:
 			push_error("Victory progress was not saved")
 			return false
-	print("BOT_RESULT ", JSON.stringify({"level":level, "seed":trial_seed, "targets":targets,
+	print("BOT_RESULT ", JSON.stringify({"level":level, "seed":board.gameplay_seed, "targets":targets, "boards":trace, "chip_vfx":board.chip_vfx_enabled,
 		"seconds":(Time.get_ticks_usec()-started)/1000000.0, "start":start_hash, "memory":OS.get_static_memory_peak_usage(), "budget":limit, "moves":moves, "outcome":outcome}))
 	# Drain transient end-of-level UI before the engine destroys its autoloads.
 	print("TEARDOWN tweens=", get_processed_tweens().size())
