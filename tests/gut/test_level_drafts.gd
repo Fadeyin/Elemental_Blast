@@ -8,6 +8,7 @@ func test_campaign_paths_are_read_only():
 	assert_true(editor._is_campaign_path("res://drafts/../levels/level_010.json"))
 	assert_false(editor._is_campaign_path("res://levels_backup/test.json"))
 	assert_false(editor._is_campaign_path("user://editor_levels/level_001.json"))
+	assert_false(editor._export_uses_link("user://new-export.json"))
 	assert_false(editor._save_to_path("res://levels/level_001.json"))
 
 

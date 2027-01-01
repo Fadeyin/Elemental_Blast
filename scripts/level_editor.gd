@@ -516,6 +516,18 @@ func _is_campaign_path(path: String) -> bool:
 	var target := ProjectSettings.globalize_path(path).simplify_path().to_lower()
 	return target.begins_with(folder + "/")
 
+# Check the chosen file and its ancestors, including directory junctions.
+func _export_uses_link(path: String) -> bool:
+	var target := ProjectSettings.globalize_path(path).simplify_path()
+	var directory := DirAccess.open(target.get_base_dir())
+	if directory == null:
+		return true
+	while target != target.get_base_dir():
+		if directory.is_link(target):
+			return true
+		target = target.get_base_dir()
+	return false
+
 func _execute_json_save_file_dialog() -> void:
 	var dlg := FileDialog.new()
 	dlg.file_mode = FileDialog.FILE_MODE_SAVE_FILE
@@ -524,8 +536,8 @@ func _execute_json_save_file_dialog() -> void:
 	dlg.add_filter("*.json", "JSON уровня")
 	dlg.current_file = "level_%03d.json" % _current_level_number
 	dlg.file_selected.connect(func(path: String):
-		if _is_campaign_path(path):
-			_status_message = "Папка кампании защищена. Выберите другую папку."
+		if _is_campaign_path(path) or _export_uses_link(path):
+			_status_message = "Выберите папку вне кампании без символических ссылок."
 			_refresh_ui()
 			dlg.queue_free()
 			return
