@@ -110,8 +110,16 @@ func _init_controls() -> void:
 	_mode_option.add_item("Препятствие")
 	_mode_option.add_item("Босс")
 	_mode_option.add_item("Ластик")
+	_mode_option.add_item("Блок поля")
 	_mode_option.add_item("Стартовые фишки")
 	_mode_option.item_selected.connect(func(i: int):
+		if i == _mode_option.item_count - 2:
+			_mode_option.select(_brush_mode)
+			var block = preload("res://scripts/level_block_dialog.gd").new()
+			add_child(block)
+			block.applied.connect(_apply_block)
+			block.open_level(_level_data)
+			return
 		if i == _mode_option.item_count - 1:
 			_mode_option.select(_brush_mode)
 			var dialog = preload("res://scripts/start_chips_dialog.gd").new()
@@ -443,6 +451,12 @@ func _on_load_pressed() -> void:
 	)
 	add_child(dlg)
 	dlg.popup_centered_ratio(0.85)
+
+func _apply_block(level: Dictionary) -> void:
+	_level_data = level
+	_dirty = true
+	_status_message = "Блок обновлён"
+	_refresh_ui()
 
 func _apply_start_chips(rows: Array) -> void:
 	if rows == StartChips.EMPTY:
