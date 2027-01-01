@@ -56,7 +56,7 @@ func test_dialog_cancel_then_apply():
 		dialog.pick(Vector2i(3, 4))
 		dialog.pick(Vector2i.ZERO)
 		if cancel:
-			dialog.mode.select(1)
+			dialog.operation.select(1)
 			dialog.pick(Vector2i(7, 9))
 			assert_true(dialog.get_ok_button().disabled)
 			dialog.hide()

@@ -10,7 +10,7 @@ var selection := Rect2i()
 var target := NONE
 var candidate := {}
 var cells := GridContainer.new()
-var mode := OptionButton.new()
+var operation := OptionButton.new()
 var horizontal := CheckBox.new()
 var vertical := CheckBox.new()
 var hint := Label.new()
@@ -23,9 +23,9 @@ func _ready() -> void:
 	var body := VBoxContainer.new()
 	add_child(body)
 	for label in ["Отразить на месте", "Копировать", "Перенести"]:
-		mode.add_item(label)
-	body.add_child(mode)
-	mode.item_selected.connect(func(_index):
+		operation.add_item(label)
+	body.add_child(operation)
+	operation.item_selected.connect(func(_index):
 		target = NONE
 		refresh()
 	)
@@ -81,7 +81,7 @@ func pick(cell: Vector2i) -> void:
 		first = cell
 	elif not selection.has_area():
 		selection = Rect2i(first.min(cell), (first - cell).abs() + Vector2i.ONE)
-	elif mode.selected != 0:
+	elif operation.selected != 0:
 		target = cell
 	else:
 		clear_selection()
@@ -91,17 +91,17 @@ func pick(cell: Vector2i) -> void:
 
 func refresh() -> void:
 	candidate = {}
-	var origin := selection.position if mode.selected == 0 else target
+	var origin := selection.position if operation.selected == 0 else target
 	if first == NONE:
 		hint.text = "Выберите первый угол блока."
 	elif not selection.has_area():
 		hint.text = "Укажите второй угол или нажмите ту же клетку."
 	elif origin == NONE:
 		hint.text = "Куда поместить левый верхний угол?"
-	elif mode.selected == 0 and not horizontal.button_pressed and not vertical.button_pressed:
+	elif operation.selected == 0 and not horizontal.button_pressed and not vertical.button_pressed:
 		hint.text = "Выберите ось отражения."
 	else:
-		var result := Block.preview(source, selection, origin, mode.selected == 1,
+		var result := Block.preview(source, selection, origin, operation.selected == 1,
 			horizontal.button_pressed, vertical.button_pressed)
 		candidate = result.get("level", {})
 		hint.text = result.get("error", "Бирюзовым показан результат.")
