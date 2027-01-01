@@ -2,6 +2,7 @@ extends Control
 
 class_name LevelEditor
 
+const StartChips = preload("res://scripts/start_chips.gd")
 const COLS := 8
 const ENEMY_ROWS := 10
 const ROWS := 16
@@ -109,7 +110,15 @@ func _init_controls() -> void:
 	_mode_option.add_item("Препятствие")
 	_mode_option.add_item("Босс")
 	_mode_option.add_item("Ластик")
+	_mode_option.add_item("Стартовые фишки")
 	_mode_option.item_selected.connect(func(i: int):
+		if i == _mode_option.item_count - 1:
+			_mode_option.select(_brush_mode)
+			var dialog = preload("res://scripts/start_chips_dialog.gd").new()
+			add_child(dialog)
+			dialog.applied.connect(_apply_start_chips)
+			dialog.open_mask(_level_data.get("start_chips", StartChips.EMPTY))
+			return
 		_brush_mode = i
 		_refresh_ui()
 	)
@@ -435,10 +444,24 @@ func _on_load_pressed() -> void:
 	add_child(dlg)
 	dlg.popup_centered_ratio(0.85)
 
+func _apply_start_chips(rows: Array) -> void:
+	if rows == StartChips.EMPTY:
+		_level_data.erase("start_chips")
+	else:
+		_level_data["start_chips"] = rows
+	_dirty = true
+	_status_message = "Стартовые фишки обновлены"
+	_refresh_ui()
+
 func _on_save_pressed() -> void:
 	_save_to_path(_user_path_for_level(_current_level_number))
 
 func _save_to_path(path: String) -> bool:
+	var error := StartChips.validate(_level_data.get("start_chips", StartChips.EMPTY))
+	if not error.is_empty():
+		_status_message = error
+		_refresh_ui()
+		return false
 	if path != _user_path_for_level(_current_level_number) and path != "user://editor_preview_level.json":
 		return false
 	DirAccess.make_dir_recursive_absolute(USER_LEVEL_DIR)

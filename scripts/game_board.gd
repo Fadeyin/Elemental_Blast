@@ -2,6 +2,7 @@ extends Node2D
 
 # Игровое поле: корень Node2D — отрисовка в координатах viewport (как до перехода на Control).
 # Корневой Control на Web/iOS часто получает size = 0 / битый layout — поле не рисуется, CanvasLayer остаётся.
+const StartChips = preload("res://scripts/start_chips.gd")
 const COLS := 8
 const ROWS := 16
 const CELL_SIZE := 80
@@ -278,7 +279,13 @@ func _execute_board_initialization() -> String:
 	_enemy_rows_effective = ENEMY_ROWS
 	_heart_row_y = ENEMY_ROWS - 1
 	_field_gap_total = FIELD_GAP_BASE + HEART_STRIP_HEIGHT
+	var mask = cfg.get("start_chips", StartChips.EMPTY)
+	var mask_error := StartChips.validate(mask)
+	if not mask_error.is_empty():
+		return mask_error
 	_init_chips()
+	if cfg.has("start_chips"):
+		StartChips.apply(mask, chips, ENEMY_ROWS, _chip_rng)
 	_init_obstacles_from_config(cfg)
 	_init_enemies_from_config(cfg)
 	_init_player_lives_for_level()
@@ -292,7 +299,7 @@ func _execute_board_initialization() -> String:
 	_mort_helmet_bonus_chips = LevelManager.get_mort_helmet_bonus_chips()
 	_mort_helmet_stage_at_start = LevelManager.get_mort_helmet_level()
 	_player_made_valid_move = false
-	_spawn_bonus_chips_at_start()
+	_spawn_bonus_chips_at_start(mask)
 	var back_btn = find_child("BackToMenu", true, false)
 	if back_btn != null:
 		back_btn.pressed.connect(func():
@@ -4308,7 +4315,7 @@ func _register_valid_player_move() -> void:
 		return
 	_player_made_valid_move = true
 
-func _spawn_bonus_chips_at_start():
+func _spawn_bonus_chips_at_start(mask: Array = StartChips.EMPTY):
 	# GDD §6: сначала размещаются предуровневые усиления, затем — бонусы Шлема Морта.
 	# Бонусные фишки от разных фич не наслаиваются друг на друга.
 	_pending_mort_helmet_bonuses.clear()
@@ -4331,14 +4338,14 @@ func _spawn_bonus_chips_at_start():
 	
 	# Шаг 1. Размещаем предуровневые усиления.
 	if not prelevel_bonus_chips.is_empty():
-		_place_bonus_chips_in_valid_cells(prelevel_bonus_chips, true)
+		_place_bonus_chips_in_valid_cells(prelevel_bonus_chips, true, mask)
 	
 	# Шаг 2. Размещаем бонусы Шлема Морта в оставшихся валидных клетках.
 	if helmet_bonus_chips.is_empty():
 		queue_redraw()
 		return
 	
-	var placed: Array = _place_bonus_chips_in_valid_cells(helmet_bonus_chips, true)
+	var placed: Array = _place_bonus_chips_in_valid_cells(helmet_bonus_chips, true, mask)
 	var placed_count: int = placed.size()
 	var pending_count: int = helmet_bonus_chips.size() - placed_count
 	if pending_count > 0:
@@ -4375,14 +4382,14 @@ func _is_valid_mort_helmet_cell(x: int, y: int) -> bool:
 			return false
 	return true
 
-func _place_bonus_chips_in_valid_cells(bonus_list: Array, with_anim: bool) -> Array:
+func _place_bonus_chips_in_valid_cells(bonus_list: Array, with_anim: bool, mask: Array = StartChips.EMPTY) -> Array:
 	# Возвращает массив фактически размещённых типов фишек.
 	if bonus_list.is_empty():
 		return []
 	var valid_cells: Array = []
 	for y in range(ENEMY_ROWS, ROWS):
 		for x in range(COLS):
-			if _is_valid_mort_helmet_cell(x, y):
+			if mask[y - ENEMY_ROWS][x] == "." and _is_valid_mort_helmet_cell(x, y):
 				valid_cells.append(Vector2i(x, y))
 	_shuffle_with(valid_cells, _chip_rng)
 	var placed: Array = []
