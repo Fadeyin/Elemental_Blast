@@ -175,7 +175,7 @@ func _init_controls() -> void:
 	$Root/TopActions/GoToLevelButton.tooltip_text = "Открыть уровень с указанным номером"
 	$Root/TopActions/NextLevelButton.tooltip_text = "Следующий уровень"
 	$Root/TopActions/LoadButton.tooltip_text = "Загрузить JSON-файл уровня"
-	$Root/TopActions/SaveButton.tooltip_text = "Сохранить уровень; в веб-сборке используется user://editor_levels"
+	$Root/TopActions/SaveButton.tooltip_text = "Сохранить черновик в user://editor_levels"
 	$Root/TopActions/ExportJsonButton.tooltip_text = "Копировать JSON, сохранить в экспорт или выбрать файл на устройстве"
 	$Root/TopActions/ExportZipButton.tooltip_text = "Собрать ZIP из встроенных уровней"
 	$Root/TopActions/CopyJsonButton.tooltip_text = "Скопировать JSON текущего уровня"
@@ -335,7 +335,8 @@ func _request_level_switch(next_level: int) -> void:
 	_apply_level_switch(next_level)
 
 func _on_switch_save_pressed() -> void:
-	_save_to_path(_path_for_level(_current_level_number))
+	if not _save_to_path(_user_path_for_level(_current_level_number)):
+		return
 	if _pending_level_switch > 0:
 		_apply_level_switch(_pending_level_switch)
 	_pending_level_switch = -1
@@ -435,33 +436,40 @@ func _on_load_pressed() -> void:
 	dlg.popup_centered_ratio(0.85)
 
 func _on_save_pressed() -> void:
-	_save_to_path(_path_for_level(_current_level_number))
+	_save_to_path(_user_path_for_level(_current_level_number))
 
-func _save_to_path(path: String) -> void:
+func _save_to_path(path: String) -> bool:
+	if path != _user_path_for_level(_current_level_number) and path != "user://editor_preview_level.json":
+		return false
+	DirAccess.make_dir_recursive_absolute(USER_LEVEL_DIR)
 	_prepare_level_data()
 	_level_data["cols"] = COLS
 	_level_data["rows"] = ROWS
 	_level_data["enemy_rows"] = ENEMY_ROWS
-	var target_path := path
-	var f = FileAccess.open(target_path, FileAccess.WRITE)
-	if not f and path.begins_with("res://"):
-		DirAccess.make_dir_recursive_absolute(USER_LEVEL_DIR)
-		target_path = _user_path_for_level(_current_level_number)
-		f = FileAccess.open(target_path, FileAccess.WRITE)
+	var f = FileAccess.open(path, FileAccess.WRITE)
 	if not f:
-		_status_message = "Не удалось сохранить: ошибка %s" % str(FileAccess.get_open_error())
+		_status_message = "Не удалось сохранить черновик (%s)" % str(FileAccess.get_open_error())
 		_refresh_ui()
-		return
+		return false
 	f.store_string(JSON.stringify(_level_data, "\t"))
+	f.flush()
+	var saved := f.get_error() == OK
 	f.close()
-	_current_file_path = target_path
-	_status_message = "Сохранено: %s" % target_path
-	_dirty = false
-	_refresh_ui()
+	if not saved:
+		_status_message = "Ошибка записи черновика"
+		_refresh_ui()
+		return false
+	if path != "user://editor_preview_level.json":
+		_current_file_path = path
+		_status_message = "Сохранено: %s" % path
+		_dirty = false
+		_refresh_ui()
+	return true
 
 func _on_test_pressed() -> void:
 	var temp_path = "user://editor_preview_level.json"
-	_save_to_path(temp_path)
+	if not _save_to_path(temp_path):
+		return
 	LevelManager.begin_editor_test(temp_path, _current_level_number)
 	SceneTransition.change_scene_to("res://scenes/game_board.tscn")
 
@@ -503,6 +511,11 @@ func _execute_json_export_to_user_exports() -> void:
 	_status_message = "JSON сохранен: %s" % path
 	_refresh_ui()
 
+func _is_campaign_path(path: String) -> bool:
+	var folder := ProjectSettings.globalize_path("res://levels/").simplify_path().to_lower().trim_suffix("/")
+	var target := ProjectSettings.globalize_path(path).simplify_path().to_lower()
+	return target.begins_with(folder + "/")
+
 func _execute_json_save_file_dialog() -> void:
 	var dlg := FileDialog.new()
 	dlg.file_mode = FileDialog.FILE_MODE_SAVE_FILE
@@ -511,6 +524,11 @@ func _execute_json_save_file_dialog() -> void:
 	dlg.add_filter("*.json", "JSON уровня")
 	dlg.current_file = "level_%03d.json" % _current_level_number
 	dlg.file_selected.connect(func(path: String):
+		if _is_campaign_path(path):
+			_status_message = "Папка кампании защищена. Выберите другую папку."
+			_refresh_ui()
+			dlg.queue_free()
+			return
 		_prepare_level_data()
 		var file = FileAccess.open(path, FileAccess.WRITE)
 		if not file:

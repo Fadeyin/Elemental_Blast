@@ -170,6 +170,7 @@ def main():
             check["ok"] = False
         if not check["ok"]:
             check["errors"].append("Replay failed or board changed with chip effects disabled")
+    run("drafts", [sys.executable, str(project / "tests/test_drafts.py")])
     snapshot.cleanup()
     passed = version.startswith("4.6.") and all(r["ok"] for r in results.values())
     report = dict(sha=sha, dirty=dirty, version=version, required="4.6.x", passed=passed, checks=results)

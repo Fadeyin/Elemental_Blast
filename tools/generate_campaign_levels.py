@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import random
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -473,8 +474,12 @@ def build_level(n: int) -> dict:
 
 def main() -> None:
     root = Path(__file__).resolve().parents[1]
-    levels_dir = root / "levels"
-    levels_dir.mkdir(parents=True, exist_ok=True)
+    drafts = root / "drafts"
+    drafts.mkdir(exist_ok=True)
+    if drafts.resolve() != drafts:
+        raise ValueError("Expected a local drafts directory, not a link")
+    levels_dir = Path(tempfile.mkdtemp(prefix="campaign-", dir=drafts))
+    print(levels_dir)
     for n in range(1, 51):
         path = levels_dir / f"level_{n:03d}.json"
         data = build_level(n)

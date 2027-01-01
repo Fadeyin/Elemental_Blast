@@ -14,3 +14,4 @@ Godot_*
 # Environment variables
 .env
 .env.local
+/drafts/campaign-*/
