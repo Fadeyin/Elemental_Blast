@@ -5,7 +5,7 @@ const ROWS := ["000000..", "........", ".1111111", "........", "22222222", "....
 
 
 func test_rejects_impossible_or_malformed_masks():
-	assert_ne(Mask.validate(["00"]), "")
+	assert_eq(Mask.validate(["00"]), "Для стартовых фишек нужно 6 рядов.")
 	assert_ne(Mask.validate(["...x....", "........", "........", "........", "........", "........"]), "")
 	assert_ne(Mask.validate([".0......", "1.2.....", ".3......", "........", "........", "........"]), "")
 	assert_ne(Mask.validate(["00000000", "00000000", "00000000", "00000000", "00000000", "00000000"]), "")
@@ -21,6 +21,14 @@ func test_group_sizes_across_seeds():
 		assert_eq(board._get_cluster_at(0, 10).size(), 6)
 		assert_eq(board._get_cluster_at(7, 12).size(), 7)
 		assert_eq(board._get_cluster_at(0, 14).size(), 8)
+
+
+func test_bent_group_larger_than_eight():
+	var board = autofree(preload("res://scenes/game_board.tscn").instantiate())
+	board._init_chips()
+	var mask := ["33333...", "3.......", "333.....", "........", "........", "........"]
+	Mask.apply(mask, board.chips, 10, board._chip_rng)
+	assert_eq(board._get_cluster_at(0, 10).size(), 9)
 
 
 func test_editor_to_battle_with_boosters():

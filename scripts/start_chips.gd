@@ -18,20 +18,20 @@ static func allowed(rows: Array, x: int, y: int) -> Array:
 
 static func validate(rows: Variant) -> String:
 	if not rows is Array or rows.size() != 6:
-		return "Р”Р»СЏ СЃС‚Р°СЂС‚РѕРІС‹С… С„РёС€РµРє РЅСѓР¶РЅРѕ 6 СЂСЏРґРѕРІ."
+		return "Для стартовых фишек нужно 6 рядов."
 	for row in rows:
 		if not row is String or row.length() != 8:
-			return "Р’ РєР°Р¶РґРѕРј СЂСЏРґСѓ РґРѕР»Р¶РЅРѕ Р±С‹С‚СЊ 8 С„РёС€РµРє."
+			return "В каждом ряду должно быть 8 фишек."
 		for symbol in row:
 			if not ".0123".contains(symbol):
-				return "Р”РѕРїСѓСЃС‚РёРјС‹ С‚РѕР»СЊРєРѕ С‚РѕС‡РєР° Рё С†РёС„СЂС‹ 0вЂ“3."
+				return "Допустимы только точка и цифры 0–3."
 	# Reserve room for arrow, bomb and rainbow selected before a level.
 	if "".join(rows).count(".") < 3:
 		return "Оставьте 3 свободные клетки для стартовых бонусов."
 	for y in 6:
 		for x in 8:
 			if rows[y][x] == "." and allowed(rows, x, y).is_empty():
-				return "РљР»РµС‚РєР° %d, %d РѕРєСЂСѓР¶РµРЅР° С‡РµС‚С‹СЂСЊРјСЏ С†РІРµС‚Р°РјРё." % [x + 1, y + 1]
+				return "Клетка %d, %d окружена четырьмя цветами." % [x + 1, y + 1]
 	return ""
 
 
