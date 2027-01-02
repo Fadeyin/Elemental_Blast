@@ -74,6 +74,17 @@ func _ready() -> void:
 	_connect_buttons()
 	if get_viewport() != null:
 		get_viewport().size_changed.connect(_on_viewport_size_changed)
+	if LevelManager.is_editor_test_mode():
+		var draft := LevelManager.finish_editor_test()
+		if not draft.is_empty():
+			_current_level_number = draft.number
+			_current_file_path = draft.path
+			_level_data = draft.data
+			_prepare_level_data()
+			_dirty = draft.dirty
+			_status_message = "Возврат из теста"
+			_refresh_ui()
+			return
 	_autoload_current_level()
 
 func _new_level_template() -> Dictionary:
@@ -513,11 +524,19 @@ func _save_to_path(path: String) -> bool:
 	return true
 
 func _on_test_pressed() -> void:
+	if LevelManager.is_editor_test_mode():
+		return
 	var temp_path = "user://editor_preview_level.json"
 	if not _save_to_path(temp_path):
 		return
-	LevelManager.begin_editor_test(temp_path, _current_level_number)
-	SceneTransition.change_scene_to("res://scenes/game_board.tscn")
+	LevelManager.begin_editor_test(temp_path, _current_level_number, {
+		"data": _level_data, "number": _current_level_number,
+		"path": _current_file_path, "dirty": _dirty
+	})
+	if get_tree().change_scene_to_file("res://scenes/game_board.tscn") != OK:
+		LevelManager.finish_editor_test()
+		_status_message = "Не удалось запустить тест"
+		_refresh_ui()
 
 func _on_export_json_pressed() -> void:
 	var btn: Button = $Root/TopActions/ExportJsonButton

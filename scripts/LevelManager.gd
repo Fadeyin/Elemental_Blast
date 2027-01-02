@@ -78,6 +78,10 @@ var golden_pass_free_claimed: Array = []
 var golden_pass_premium_claimed: Array = []
 var _editor_level_override_path: String = ""
 var _editor_test_mode: bool = false
+var _editor_original := {}
+var _editor_draft := {}
+var _editor_number := 0
+var _editor_seed := 0
 var _editor_return_scene: String = "res://scenes/level_editor.tscn"
 # Текст ошибки последней попытки загрузить level JSON (битый файл, не объект и т.д.)
 var level_config_load_error: String = ""
@@ -376,14 +380,41 @@ func set_editor_level_override(path: String) -> void:
 func clear_editor_level_override() -> void:
 	_editor_level_override_path = ""
 
-func begin_editor_test(level_path: String, level_num: int) -> void:
+func begin_editor_test(level_path: String, level_num: int, draft: Dictionary = {}) -> void:
+	if _editor_test_mode:
+		return
+	# Keep original containers untouched. Gameplay receives a fresh deep copy per attempt.
+	for field in get_property_list():
+		if field.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not field.name.begins_with("_editor_"):
+			_editor_original[field.name] = get(field.name)
 	_editor_test_mode = true
 	_editor_level_override_path = level_path
-	current_level = max(1, level_num)
+	_editor_number = max(1, level_num)
+	_editor_draft = draft.duplicate(true)
+	var data: Dictionary = _editor_draft.get("data", {})
+	_editor_seed = int(data.get("seed", _editor_number))
+	reset_editor_attempt()
 
-func finish_editor_test() -> void:
+func reset_editor_attempt() -> void:
+	if not _editor_test_mode:
+		return
+	var copy := _editor_original.duplicate(true)
+	for key in copy:
+		set(key, copy[key])
+	current_level = _editor_number
+
+func editor_seed() -> int:
+	return _editor_seed
+
+func finish_editor_test() -> Dictionary:
+	for key in _editor_original:
+		set(key, _editor_original[key])
+	_editor_original.clear()
 	_editor_test_mode = false
 	_editor_level_override_path = ""
+	var draft := _editor_draft
+	_editor_draft = {}
+	return draft
 
 func is_editor_test_mode() -> bool:
 	return _editor_test_mode
@@ -878,6 +909,8 @@ func _progress_path() -> String:
 	return SAVE_PATH
 
 func _save_progress():
+	if _editor_test_mode:
+		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("progress", "current_level", current_level)
 	cfg.set_value("progress", "max_unlocked_level", max_unlocked_level)
@@ -919,6 +952,8 @@ func _save_progress():
 	cfg.save(_progress_path())
 
 func _load_progress():
+	if _editor_test_mode:
+		return
 	var cfg := ConfigFile.new()
 	var err = cfg.load(_progress_path())
 	if err == OK:

@@ -235,7 +235,7 @@ func _ready():
 	_hits_font.base_font = GameFonts.digit_font
 	_hits_font.variation_embolden = 1.2
 	_chip_rng.randomize()
-	set_gameplay_seed(_chip_rng.randi())
+	set_gameplay_seed(LevelManager.editor_seed() if LevelManager.is_editor_test_mode() else _chip_rng.randi())
 	_boot_async()
 
 func _boot_async() -> void:
@@ -253,10 +253,24 @@ func _boot_async() -> void:
 		push_error("[GameBoard] " + init_err)
 		if WebSmokeTestBridge and WebSmokeTestBridge.is_active():
 			WebSmokeTestBridge.report_error(init_err)
-		_show_board_load_failure_overlay(init_err)
+		if LevelManager.is_editor_test_mode():
+			_show_editor_result(init_err)
+		else:
+			_show_board_load_failure_overlay(init_err)
 		return
 	if WebSmokeTestBridge and WebSmokeTestBridge.is_active():
 		WebSmokeTestBridge.report_phase("game_board_ready")
+	if LevelManager.is_editor_test_mode():
+		var replay := Button.new()
+		replay.name = "EditorReplay"
+		replay.text = "Повтор"
+		replay.custom_minimum_size = Vector2(100, 56)
+		replay.add_theme_font_size_override("font_size", 20)
+		replay.pressed.connect(_repeat_editor_test)
+		$CanvasUI/UIRoot.add_child(replay)
+		replay.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		replay.position += Vector2(-8, 60)
+		return
 	call_deferred("_start_level1_tutorial_if_needed")
 	call_deferred("_start_hammer_booster_tutorial_if_needed")
 	call_deferred("_start_row_blast_booster_tutorial_if_needed")
@@ -3276,7 +3290,7 @@ func _on_level_completed():
 		_show_level_end_victory()
 		return
 	if LevelManager.is_editor_test_mode():
-		_return_to_editor_after_test()
+		_show_editor_result("Победа")
 		return
 	var count_label := find_child("MonstersCountLabel", true, false) as CanvasItem
 	if count_label != null:
@@ -3365,13 +3379,36 @@ func _on_level_failed():
 		return
 	_defeat_pending = true
 	if LevelManager.is_editor_test_mode():
-		_return_to_editor_after_test()
+		_show_editor_result("Поражение")
 		return
 	_show_level_end_defeat_no_lives()
 
+func _show_editor_result(result: String) -> void:
+	if has_node("EditorResult"):
+		return
+	set_process(false)
+	set_process_unhandled_input(false)
+	var dialog := ConfirmationDialog.new()
+	dialog.name = "EditorResult"
+	dialog.title = "Тест уровня %d" % LevelManager.current_level
+	dialog.dialog_text = "%s · Ходов %d · Seed %d" % [result, _player_turn_counter, gameplay_seed]
+	dialog.ok_button_text = "Повтор"
+	dialog.cancel_button_text = "В редактор"
+	dialog.confirmed.connect(_repeat_editor_test)
+	dialog.canceled.connect(_return_to_editor_after_test)
+	add_child(dialog)
+	dialog.popup_centered()
+
+func _repeat_editor_test() -> void:
+	if not is_inside_tree() or not LevelManager.is_editor_test_mode():
+		return
+	var tree := get_tree()
+	if tree.reload_current_scene() == OK:
+		LevelManager.reset_editor_attempt()
+
 func _return_to_editor_after_test() -> void:
-	LevelManager.finish_editor_test()
-	get_tree().change_scene_to_file(LevelManager.get_editor_return_scene())
+	if is_inside_tree():
+		get_tree().change_scene_to_file(LevelManager.get_editor_return_scene())
 
 func _enqueue_projectiles(col_x: int, from_y: int, count: int, base_delay: float = 0.0, trigger_move: bool = true):
 	# Планируем цели по ближайшим врагам/препятствиям снизу вверх, без превышения их суммарного HP

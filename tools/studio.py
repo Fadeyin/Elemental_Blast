@@ -91,6 +91,16 @@ def main():
     campaign = dict(env, EB_TEST_PROFILE=home.as_posix())
     for key in ("APPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "HOME"):
         campaign[key] = str(home)
+    preview = out / "editor-test"
+    preview.mkdir()
+    isolated = dict(env, EB_TEST_PROFILE=preview.as_posix())
+    for key in ("APPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "HOME"):
+        isolated[key] = str(preview)
+    editor_log = run("editor_replay", engine + ["--fixed-fps", "30", "--quit-after", "500",
+                     "-s", "res://tests/editor_replay.gd"], isolated)
+    if "EDITOR_REPLAY_PASS " not in editor_log:
+        results["editor_replay"]["ok"] = False
+        results["editor_replay"]["errors"].append("Editor retry or profile restoration failed")
     movie = out / "level_001.avi"
     player = [args.godot, "--path", str(project)]
     player += ["--write-movie", str(movie)] if args.capture else ["--headless"]
