@@ -526,6 +526,11 @@ func _save_to_path(path: String) -> bool:
 func _on_test_pressed() -> void:
 	if LevelManager.is_editor_test_mode():
 		return
+	var error := preload("res://scripts/wall_routes.gd").validate(_level_data, COLS, ENEMY_ROWS)
+	if not error.is_empty():
+		_status_message = error
+		_refresh_ui()
+		return
 	var temp_path = "user://editor_preview_level.json"
 	if not _save_to_path(temp_path):
 		return
@@ -669,7 +674,7 @@ func _on_cell_pressed(x: int, y: int) -> void:
 				"type": ("wall" if _obstacle_type_option.selected == 1 else "breakable"),
 				"hp": _selected_obstacle_hp
 			}
-			if _spawn_on_break_check.button_pressed:
+			if obs.type != "wall" and _spawn_on_break_check.button_pressed:
 				obs["spawn_on_destroy"] = {
 					"hp": int(_spawn_on_break_hp_spin.value),
 					"count": int(_spawn_on_break_count_spin.value)

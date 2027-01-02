@@ -119,6 +119,8 @@ var _player_turn_counter: int = 0
 var obstacles := [] # 2D массив здоровья препятствий (y: 0..ENEMY_ROWS-1)
 var obstacles_initial_hp := [] # Исходный HP препятствий
 var obstacles_unbreakable := [] # 2D массив неразрушаемых препятствий
+var _wall_routes := {}
+var _boss_routes := {}
 var _obstacle_spawn_on_destroy := {} # "x:y" -> {hp:int,count:int}
 const MATCH3_ANIM_CONTROLLER_SCRIPT := preload("res://scripts/match3_anim_controller.gd")
 var _match3_anims: Match3AnimController = null
@@ -281,6 +283,8 @@ func _boot_async() -> void:
 	call_deferred("_start_freeze_booster_tutorial_if_needed")
 	call_deferred("_request_board_redraw_after_layout")
 
+const WallRoutes = preload("res://scripts/wall_routes.gd")
+
 func _execute_board_initialization() -> String:
 	_match3_anims = MATCH3_ANIM_CONTROLLER_SCRIPT.new()
 	_init_ui()
@@ -300,6 +304,9 @@ func _execute_board_initialization() -> String:
 	var mask_error := StartChips.validate(mask)
 	if not mask_error.is_empty():
 		return mask_error
+	var wall_error := WallRoutes.validate(cfg, COLS, ENEMY_ROWS)
+	if not wall_error.is_empty():
+		return wall_error
 	_init_chips()
 	if cfg.has("start_chips"):
 		StartChips.apply(mask, chips, ENEMY_ROWS, _chip_rng)
@@ -1308,6 +1315,9 @@ func _load_boss_units_from_config(cfg: Dictionary) -> void:
 			enemies[cy][cx] = 0
 			enemies_initial_hp[cy][cx] = 0
 		var key := _boss_registry_key(ax, ay)
+		var footprint := Vector2i(bw, bh)
+		if not _wall_routes.is_empty() and not _boss_routes.has(footprint):
+			_boss_routes[footprint] = WallRoutes.routes(cfg, COLS, ENEMY_ROWS, footprint)
 		_boss_registry[key] = {"cells": cells.duplicate(), "hp": bhp, "max_hp": bhp, "sprite": spr}
 		for c in cells:
 			var cx := int(c.x)
@@ -1419,6 +1429,9 @@ func _rebuild_level_targets_from_field() -> void:
 			var init_hp = enemies_initial_hp[y][x]
 			if init_hp > 0:
 				_level_targets[init_hp] = int(_level_targets.get(init_hp, 0)) + 1
+	# An egg transfers its goals to the queue, then to the board. Only count each stage once.
+	for egg in _obstacle_spawn_on_destroy.values():
+		_level_targets[egg.hp] = int(_level_targets.get(egg.hp, 0)) + egg.count
 	for item in _scheduled_spawns:
 		var hp = max(1, int(item.get("hp", 1)))
 		_level_targets[hp] = int(_level_targets.get(hp, 0)) + 1
@@ -1448,6 +1461,8 @@ func _init_obstacles_from_config(cfg: Dictionary):
 	obstacles.clear()
 	obstacles_initial_hp.clear()
 	obstacles_unbreakable.clear()
+	_boss_routes.clear()
+	_wall_routes = WallRoutes.routes(cfg, COLS, ENEMY_ROWS)
 	_obstacle_spawn_on_destroy.clear()
 	
 	for y in range(ENEMY_ROWS):
@@ -1477,7 +1492,7 @@ func _init_obstacles_from_config(cfg: Dictionary):
 						var hp = max(1, int(obs.get("hp", 1)))
 						obstacles[oy][ox] = hp
 						obstacles_initial_hp[oy][ox] = hp
-					if obs.has("spawn_on_destroy") and typeof(obs.spawn_on_destroy) == TYPE_DICTIONARY:
+					if o_type != "wall" and obs.has("spawn_on_destroy") and typeof(obs.spawn_on_destroy) == TYPE_DICTIONARY:
 						var sp = obs.spawn_on_destroy
 						var shp = max(1, int(sp.get("hp", 1)))
 						var scnt = max(1, int(sp.get("count", 1)))
@@ -2632,7 +2647,7 @@ func _resolve_idle_combat() -> void:
 		_enemy_move_pending = false
 		_on_level_failed()
 		return
-	if _use_scheduled_spawns:
+	if not _scheduled_spawns.is_empty():
 		var before := _match3_anims.enemy_move_anims.size()
 		_process_scheduled_spawns()
 		if _match3_anims.enemy_move_anims.size() > before:
@@ -3432,8 +3447,9 @@ func _enqueue_projectiles(col_x: int, from_y: int, count: int, base_delay: float
 	for i in range(count):
 		var target_found = false
 		for yy in range(ENEMY_ROWS - 1, -1, -1):
-			if hp_left[yy] > 0:
-				hp_left[yy] -= 1
+			if obstacles_unbreakable[yy][col_x] or hp_left[yy] > 0:
+				if not obstacles_unbreakable[yy][col_x]:
+					hp_left[yy] -= 1
 				planned.append({"has": true, "y": yy})
 				target_found = true
 				break
@@ -3519,6 +3535,16 @@ func _horizontal_detour_direction_order(monster_x: int, monster_y: int) -> Array
 	if exit_c > monster_x:
 		return [1, -1]
 	return [-1, 1]
+
+func _detours_for_cell(paths: Dictionary, cell: Vector2i, bottom: int) -> Array:
+	if paths.is_empty():
+		return _horizontal_detour_direction_order(cell.x, bottom)
+	var distance: int = paths.get(cell, 0)
+	# Approach the firing lane monotonically. Once exposed, stay in open lanes.
+	var order := [-1, 1] if distance > 0 else _horizontal_detour_direction_order(cell.x, bottom)
+	return order.filter(func(dx):
+		return paths.get(cell + Vector2i(dx, 0), INF) <= maxi(0, distance - 1))
+
 
 func _clear_enemy_intent_preview() -> void:
 	_move_arrows.clear()
@@ -3684,7 +3710,7 @@ func _compute_enemy_move_plan(turn_offset: int = 0) -> Array:
 					moved = true
 				elif y + 1 < _enemy_rows_effective:
 					var ty = y + 1
-					var has_obstacle = obstacles[ty][x] > 0
+					var has_obstacle = obstacles[ty][x] > 0 or (not _wall_routes.is_empty() and not _wall_routes.has(Vector2i(x, ty)))
 					if not occupied_next[ty][x] and not has_obstacle:
 						moves.append({"fx": x, "fy": y, "tx": x, "ty": ty, "hp": hp, "init": init, "outcome": "normal"})
 						occupied_next[y][x] = false
@@ -3703,7 +3729,7 @@ func _compute_enemy_move_plan(turn_offset: int = 0) -> Array:
 					occupied_next[y][x] = false
 					moved = true
 				if not moved:
-					var dirs = _horizontal_detour_direction_order(x, y)
+					var dirs = _detours_for_cell(_wall_routes, Vector2i(x, y), y)
 					for dx in dirs:
 						var nx = x + dx
 						if nx >= 0 and nx < COLS:
@@ -3740,7 +3766,13 @@ func _plan_boss_group_moves(ax: int, ay: int, moves: Array, occupied_next: Array
 		var turn := maxi(0, _player_turn_counter + turn_offset)
 		if turn % BOSS_MOVE_INTERVAL_PLAYER_TURNS != 0:
 			return
-	var can_down := true
+	var paths := {}
+	if not _wall_routes.is_empty():
+		var size := Vector2i.ONE
+		for c in cells:
+			size = size.max(Vector2i(c) - Vector2i(ax, ay) + Vector2i.ONE)
+		paths = _boss_routes.get(size, {})
+	var can_down := paths.is_empty() or paths.has(Vector2i(ax, ay + 1))
 	for c in cells:
 		var cx := int(c.x)
 		var cy := int(c.y)
@@ -3771,8 +3803,7 @@ func _plan_boss_group_moves(ax: int, ay: int, moves: Array, occupied_next: Array
 	var boss_max_y := -1
 	for c in cells:
 		boss_max_y = maxi(boss_max_y, int(c.y))
-	var dirs: Array = _horizontal_detour_direction_order(ax, boss_max_y)
-	for dx in dirs:
+	for dx in _detours_for_cell(paths, Vector2i(ax, ay), boss_max_y):
 		var can_side := true
 		for c in cells:
 			var cx := int(c.x)
@@ -4065,9 +4096,9 @@ func _apply_enemy_moves_from_plan(moves: Array) -> void:
 	for bk3 in boss_keys_to_sync.keys():
 		_boss_sync_display(str(bk3))
 
-	if _use_scheduled_spawns:
+	if not _scheduled_spawns.is_empty():
 		_process_scheduled_spawns()
-	else:
+	if not _use_scheduled_spawns:
 		# Legacy-логика: появление новых врагов в верхнем ряду (row 0)
 		for x in range(COLS):
 			# Проверяем, что нет препятствия в этой клетке
