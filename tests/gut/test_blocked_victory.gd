@@ -184,3 +184,29 @@ func test_paid_continue_debits_once_and_keeps_live_campaign() -> void:
 	assert_eq(cfg.get_value("progress", "player_coins"), 1200)
 	assert_signal_emit_count(LevelManager, "coins_changed", 1)
 	assert_signal_not_emitted(LevelManager, "level_completed")
+
+func test_two_waves_in_one_cell_wait_until_free():
+	var board = await _outcome_board()
+	board._init_obstacles_from_config({})
+	board._init_enemies_from_config({"scheduled_spawns": [
+		{"x": 7, "y": 0, "hp": 1, "spawn_after_player_turns": 1},
+		{"x": 7, "y": 0, "hp": 2, "spawn_after_player_turns": 2}
+	]})
+	board._player_turn_counter = 1
+	board._resolve_idle_combat()
+	assert_eq(board.enemies[0][7], 1)
+	assert_eq(board._scheduled_spawns.size(), 1)
+	board._player_turn_counter = 2
+	board._resolve_idle_combat()
+	assert_eq(board.enemies[0][7], 1)
+	assert_eq(board._scheduled_spawns.size(), 1)
+	assert_eq(board._get_total_remaining_monsters(), 2)
+	board._apply_damage_to_enemy_cell(7, 0)
+	board._resolve_idle_combat()
+	assert_eq(board.enemies[0][7], 2)
+	assert_eq(board._scheduled_spawns.size(), 0)
+	assert_eq(board._get_total_remaining_monsters(), 1)
+	assert_signal_not_emitted(LevelManager, "level_completed")
+	board._apply_damage_to_enemy_cell(7, 0)
+	board._apply_damage_to_enemy_cell(7, 0)
+	_expect_one_win(board)

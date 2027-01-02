@@ -110,9 +110,17 @@ func _init_controls() -> void:
 	_mode_option.add_item("Препятствие")
 	_mode_option.add_item("Босс")
 	_mode_option.add_item("Ластик")
+	_mode_option.add_item("Шкала волн")
 	_mode_option.add_item("Блок поля")
 	_mode_option.add_item("Стартовые фишки")
 	_mode_option.item_selected.connect(func(i: int):
+		if i == _mode_option.item_count - 3:
+			_mode_option.select(_brush_mode)
+			var schedule = preload("res://scripts/wave_schedule.gd").new()
+			add_child(schedule)
+			schedule.event_selected.connect(_select_wave)
+			schedule.show_schedule(_level_data)
+			return
 		if i == _mode_option.item_count - 2:
 			_mode_option.select(_brush_mode)
 			var block = preload("res://scripts/level_block_dialog.gd").new()
@@ -632,12 +640,7 @@ func _on_cell_pressed(x: int, y: int) -> void:
 			_status_message = "Поставлен монстр hp=%d в (%d, %d)" % [_selected_hp, x, y]
 			_dirty = true
 		BrushMode.SCHEDULED_MONSTER:
-			_erase_scheduled_spawns(x, y)
-			_level_data["scheduled_spawns"].append({
-				"x": x, "y": y, "hp": _selected_hp, "count": _selected_spawn_count,
-				"spawn_after_player_turns": _selected_spawn_delay
-			})
-			_status_message = "Портал hp=%d x%d через %d ход. в (%d, %d)" % [_selected_hp, _selected_spawn_count, _selected_spawn_delay, x, y]
+			_set_wave(x, y)
 			_dirty = true
 		BrushMode.OBSTACLE:
 			_erase_cell_full(x, y)
@@ -746,13 +749,33 @@ func _erase_cell_full(x: int, y: int) -> void:
 		_level_data["boss_units"].remove_at(bi)
 	_erase_cell_monsters_spawns_obstacles(x, y)
 
-func _erase_scheduled_spawns(x: int, y: int) -> void:
-	var next_sched := []
-	for s in _level_data["scheduled_spawns"]:
-		if int(s.get("x", -1)) == x and int(s.get("y", -1)) == y:
-			continue
-		next_sched.append(s)
-	_level_data["scheduled_spawns"] = next_sched
+func _select_wave(index: int) -> void:
+	var event: Dictionary = _level_data.scheduled_spawns[index]
+	_selected_cell = Vector2i(int(event.x), int(event.y))
+	_brush_mode = BrushMode.SCHEDULED_MONSTER
+	_monster_hp_spin.value = event.get("hp", 1)
+	_spawn_delay_spin.value = event.get("spawn_after_player_turns", 0)
+	_spawn_count_spin.value = event.get("count", 1)
+	_refresh_ui()
+	_entities_list.select(_entity_refs.find({"kind": "scheduled", "index": index}))
+	_entities_list.ensure_current_is_visible()
+
+func _set_wave(x: int, y: int) -> void:
+	var waves: Array = _level_data.scheduled_spawns
+	var index := waves.size()
+	for i in waves.size():
+		var spawn: Dictionary = waves[i]
+		if int(spawn.x) == x and int(spawn.y) == y and int(spawn.get("spawn_after_player_turns", 0)) == _selected_spawn_delay:
+			index = i
+			break
+	if index == waves.size():
+		waves.append({"x": x, "y": y, "spawn_after_player_turns": _selected_spawn_delay})
+	waves[index].hp = _selected_hp
+	waves[index].count = _selected_spawn_count
+	_status_message = "Портал (%d, %d) · ход %d" % [x, y, _selected_spawn_delay]
+	for event in preload("res://scripts/wave_schedule.gd").events(_level_data):
+		if event.index == index and not event.warning.is_empty():
+			_status_message += " · " + event.warning
 
 func _refresh_ui() -> void:
 	_mode_option.select(_brush_mode)
