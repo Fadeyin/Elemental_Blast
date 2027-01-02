@@ -47,12 +47,14 @@ func _run() -> void:
 				push_error("Invalid opening %d %s" % [n, key])
 				quit(1)
 				return
-			var state := [board.enemies, board.obstacles, board._scheduled_spawns, board._boss_registry, board.chips].duplicate(true)
+			var state := [board.enemies, board.obstacles, board._scheduled_spawns, board._boss_registry, board._get_total_remaining_monsters()].duplicate(true)
 			if state == previous:
 				quit(1)
 				return
 			previous = state
-			print("PLAY" ,n," ",key," ",board._get_total_remaining_monsters()," ",hash(state))
+			if n == 8:
+				print("WAVE ", key, board._scheduled_spawns, board.enemies.map(func(row): return row[3]))
+			print("PLAY ", n," ",key," ",board._get_total_remaining_monsters()," ",hash(state))
 			board._return_to_editor_after_test()
 			await scene_changed
 			editor = current_scene
