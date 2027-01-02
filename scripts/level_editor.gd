@@ -167,6 +167,7 @@ func _init_controls() -> void:
 	_mode_option.custom_minimum_size.x = 150
 	_monster_hp_spin.custom_minimum_size.x = 104
 	_obstacle_hp_spin.custom_minimum_size.x = 104
+	_spawn_delay_spin.prefix = "Ход"
 	_spawn_delay_spin.custom_minimum_size.x = 124
 	_spawn_count_spin.custom_minimum_size.x = 112
 	_moves_spin.custom_minimum_size.x = 108

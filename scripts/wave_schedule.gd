@@ -61,9 +61,10 @@ func show_schedule(level: Dictionary) -> void:
 	ok_button_text = "Закрыть"
 	var body := VBoxContainer.new()
 	add_child(body)
-	var note := Label.new()
-	note.text = "Ход 0 — старт. Занятая клетка задержит выход.\nНажмите на строку, чтобы выбрать точку."
-	body.add_child(note)
+	for text_line in ["Ход 0 — старт. Занятая клетка задержит выход.", "Нажмите на строку, чтобы выбрать точку."]:
+		var note := Label.new()
+		note.text = text_line
+		body.add_child(note)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(500, 540)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
