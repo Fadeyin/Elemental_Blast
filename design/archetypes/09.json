@@ -1,0 +1,74 @@
+{
+  "cols": 8,
+  "rows": 16,
+  "enemy_rows": 10,
+  "moves": 18,
+  "seed": 2709,
+  "start_monsters": [
+    {
+      "x": 0,
+      "y": 8,
+      "hp": 1
+    },
+    {
+      "x": 1,
+      "y": 8,
+      "hp": 1
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "hp": 1
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "hp": 1
+    }
+  ],
+  "obstacles": [],
+  "scheduled_spawns": [
+    {
+      "x": 3,
+      "y": 2,
+      "hp": 1,
+      "spawn_after_player_turns": 2,
+      "count": 1
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "hp": 1,
+      "spawn_after_player_turns": 2,
+      "count": 1
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "hp": 1,
+      "spawn_after_player_turns": 2,
+      "count": 1
+    }
+  ],
+  "boss_units": [],
+  "start_chips": [
+    "00123112",
+    "23102310",
+    "12301230",
+    "23012301",
+    "30123012",
+    "........"
+  ],
+  "design": {
+    "name": "Два фронта",
+    "decision": "Снять ближнюю пару перед второй волной",
+    "first": [
+      0,
+      0
+    ],
+    "alternative": [
+      5,
+      0
+    ]
+  }
+}

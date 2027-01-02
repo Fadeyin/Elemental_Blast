@@ -1,0 +1,53 @@
+{
+  "cols": 8,
+  "rows": 16,
+  "enemy_rows": 10,
+  "moves": 18,
+  "seed": 2710,
+  "start_monsters": [
+    {
+      "x": 6,
+      "y": 7,
+      "hp": 1
+    }
+  ],
+  "obstacles": [
+    {
+      "x": 1,
+      "y": 6,
+      "hp": 1,
+      "type": "wall"
+    }
+  ],
+  "scheduled_spawns": [],
+  "boss_units": [
+    {
+      "anchor_x": 0,
+      "anchor_y": 3,
+      "width": 2,
+      "height": 2,
+      "hp": 5,
+      "sprite": 1
+    }
+  ],
+  "start_chips": [
+    "00123122",
+    "23102310",
+    "12301230",
+    "23012301",
+    "30123012",
+    "........"
+  ],
+  "design": {
+    "name": "Крепость",
+    "decision": "Ударить по открытой части босса",
+    "first": [
+      0,
+      0
+    ],
+    "alternative": [
+      6,
+      0
+    ]
+  }
+}
