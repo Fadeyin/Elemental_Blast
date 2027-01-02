@@ -276,3 +276,22 @@ func test_clear_stack_unblocks_level_end_after_menu_tab() -> void:
 	assert_not_null(pushed, "LevelEndFlowPage должен открываться после clear_stack")
 	assert_eq(UIFlow.stack_depth(), 1)
 	UIFlow.clear_stack()
+
+
+func test_freed_page_during_scene_change_is_not_an_input_target() -> void:
+	var nav := UIFlowNavigator.new()
+	var focus := UIFlowFocusNavigator.new()
+	var handler := UIFlowInputHandler.new()
+	autofree(nav)
+	autofree(focus)
+	autofree(handler)
+	focus._navigator = nav
+	handler._navigator = nav
+	var page := LevelStartFlowPage.new()
+	nav._stack.append({"instance": page})
+	assert_eq(focus._top_page(), page)
+	assert_eq(handler._get_top_page(), page)
+	page.free()
+	assert_null(focus._top_page())
+	assert_null(handler._get_top_page())
+	nav._stack.clear()

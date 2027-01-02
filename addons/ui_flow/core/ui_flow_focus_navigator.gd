@@ -243,7 +243,11 @@ func _owner_consumes_directional(owner: Control) -> bool:
 func _top_page() -> Control:
 	if _navigator == null or _navigator._stack.is_empty():
 		return null
-	return _navigator._stack.back()["instance"] as Control
+	# A scene change can free the page before the navigator clears its stack.
+	var page: Variant = _navigator._stack.back()["instance"]
+	if not is_instance_valid(page):
+		return null
+	return page as Control
 
 
 func _is_focusable(node: Control) -> bool:

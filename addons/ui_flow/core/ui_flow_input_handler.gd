@@ -59,7 +59,11 @@ func get_current_prompts() -> Array:
 func _get_top_page() -> UIFlowPage:
 	if _navigator == null or _navigator._stack.is_empty():
 		return null
-	return _navigator._stack.back()["instance"] as UIFlowPage
+	# A scene change can free the page before the navigator clears its stack.
+	var page: Variant = _navigator._stack.back()["instance"]
+	if not is_instance_valid(page):
+		return null
+	return page as UIFlowPage
 
 
 func _input(event: InputEvent) -> void:
