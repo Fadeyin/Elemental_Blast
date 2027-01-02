@@ -1537,8 +1537,16 @@ func _shift_all_enemies_toward_spawn(rows: int) -> void:
 		stack.sort_custom(func(a, b): return a.y < b.y)
 		for it in stack:
 			var want_y = clampi(int(it.y) - rows, 0, ENEMY_ROWS - 1)
+			# A refill cannot split a boss or push units through it or through a wall.
+			if _boss_anchor_of[it.y][x].x >= 0:
+				want_y = it.y
+			for check_y in range(int(it.y) - 1, want_y - 1, -1):
+				if obstacles_unbreakable[check_y][x] or _boss_anchor_of[check_y][x].x >= 0:
+					want_y = check_y + 1
+					break
 			var ny = want_y
-			while ny < ENEMY_ROWS and (new_hp[ny][x] > 0 or (obstacles.size() > ny and obstacles[ny].size() > x and obstacles[ny][x] > 0)):
+			while ny < it.y and (new_hp[ny][x] > 0 or obstacles[ny][x] > 0
+					or (not _wall_routes.is_empty() and not _wall_routes.has(Vector2i(x, ny)))):
 				ny += 1
 			if ny < ENEMY_ROWS:
 				new_hp[ny][x] = it.hp
