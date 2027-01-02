@@ -30,6 +30,9 @@ func _run() -> void:
 	await scene_changed
 	var editor = current_scene
 	editor._apply_level_switch(3)
+	editor._level_data = editor._new_level_template()
+	editor._level_data.start_monsters = [{"x": 0, "y": 6, "hp": 1}]
+	editor._level_data.start_chips = ["00......", "........", "........", "........", "........", "........"]
 	editor._level_data.seed = 0
 	editor._level_data.moves = 37
 	editor._dirty = true
@@ -65,8 +68,21 @@ func _run() -> void:
 			board._resolve_idle_combat()
 			board.get_node("EditorResult").get_ok_button().pressed.emit()
 		else:
-			board._level_targets = {1: 0}
-			board._resolve_idle_combat()
+			var field: Rect2 = board._get_player_field_rect_viewport()
+			for down in [true, false]:
+				var click := InputEventMouseButton.new()
+				click.position = field.position + field.size * Vector2(0.5 / 8, 0.5 / 6)
+				click.global_position = click.position
+				click.button_index = MOUSE_BUTTON_LEFT
+				click.pressed = down
+				click.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+				root.push_input(click, true)
+				await process_frame
+			await _frames(100)
+			if board._get_total_remaining_monsters() != 0 or not board.has_node("EditorResult"):
+				push_error("Expected one-move editor victory")
+				quit(1)
+				return
 			board.get_node("EditorResult").get_cancel_button().pressed.emit()
 		await scene_changed
 	await _frames(5)

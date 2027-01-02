@@ -269,7 +269,10 @@ func _boot_async() -> void:
 		replay.pressed.connect(_repeat_editor_test)
 		$CanvasUI/UIRoot.add_child(replay)
 		replay.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-		replay.position += Vector2(-8, 60)
+		replay.offset_left = -112
+		replay.offset_right = -12
+		replay.offset_top = 60
+		replay.offset_bottom = 116
 		return
 	call_deferred("_start_level1_tutorial_if_needed")
 	call_deferred("_start_hammer_booster_tutorial_if_needed")
@@ -3397,7 +3400,7 @@ func _show_editor_result(result: String) -> void:
 	dialog.confirmed.connect(_repeat_editor_test)
 	dialog.canceled.connect(_return_to_editor_after_test)
 	add_child(dialog)
-	dialog.popup_centered()
+	dialog.popup_centered(Vector2i(448, 168))
 
 func _repeat_editor_test() -> void:
 	if not is_inside_tree() or not LevelManager.is_editor_test_mode():
